@@ -405,14 +405,20 @@ var MAX_ROWS = 5;
     return '<section><h2>المراقبة <span class="hint">'+list.length+'</span></h2>'+body+'</section>';
   }
   var WATCH_API = 'https://api.github.com/repos/badri-dash/badri-dash/contents/watch.json';
-  function fetchWatch(){
+  function fetchWatchOnce(){
     return fetch(WATCH_API, {headers:{'Accept':'application/vnd.github.raw'}, cache:'no-store'})
       .then(function(r){ if (!r.ok) throw new Error('api '+r.status); return r.text(); })
       .then(function(t){ return JSON.parse(t); })
       .catch(function(){
         return fetch(WATCH_URL + '?t=' + Date.now() + '&r=' + Math.random(), {cache:'no-store'})
-          .then(function(r){ if (!r.ok) throw new Error('raw '+r.status); return r.json(); });
+          .then(function(r){ if (!r.ok) throw new Error('raw '+r.status); return r.text(); })
+          .then(function(t){ return JSON.parse(t); });
       });
+  }
+  function fetchWatch(){
+    return fetchWatchOnce().catch(function(){
+      return new Promise(function(res){ setTimeout(res, 1500); }).then(fetchWatchOnce);
+    });
   }
   function loadWatch(){
     var slot = document.getElementById('watchslot');
