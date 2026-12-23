@@ -53,6 +53,7 @@
   .row.stack .r{margin-top:2px;font-size:13.5px;text-align:start}
   .row .r .dim{color:var(--dim);font-weight:500;font-size:11.5px}
   .row.col .l span.w2{color:var(--dimmer);font-size:11px}
+  .row.col .l span.w3{color:var(--neg);font-size:11.5px;white-space:normal;line-height:1.4;max-width:100%}
   .num{direction:ltr;unicode-bidi:isolate;display:inline-block}
   details{margin-top:2px}
   summary{list-style:none;cursor:pointer;font-size:11.5px;color:var(--dim);padding:6px 0 2px}
@@ -272,23 +273,38 @@ var MAX_ROWS = 5;
     return (n>0?'+':'') + n.toFixed(1) + '%';
   }
   function watchLines(x){
-    var out = {low:null, high:null, lowHit:false, highHit:false};
+    var out = {low:null, high:null, lowHit:false, highHit:false, lowAt:null, highAt:null};
     var arr = pick(x,'lines','line','levels');
     if (Array.isArray(arr)) arr.forEach(function(l){
-      var t = String(pick(l,'type','kind','side','dir')||'').toLowerCase();
+      var t = String(pick(l,'kind','type','side','dir')||'').toLowerCase();
       var lvl = pick(l,'level','value','px','price','at_price');
-      if (t==='below'||t==='low'||t==='lower'||t==='floor'||t==='down'){ out.low = lvl; out.lowHit = !!pick(l,'hit','crossed','triggered'); }
-      else if (t==='above'||t==='high'||t==='upper'||t==='ceiling'||t==='up'){ out.high = lvl; out.highHit = !!pick(l,'hit','crossed','triggered'); }
+      var hit = !!pick(l,'hit','crossed','triggered');
+      var at = pick(l,'hit_at','hitAt','at','when','ts');
+      if (t==='below'||t==='low'||t==='lower'||t==='floor'||t==='down'){ out.low = lvl; out.lowHit = hit; out.lowAt = at; }
+      else if (t==='above'||t==='high'||t==='upper'||t==='ceiling'||t==='up'){ out.high = lvl; out.highHit = hit; out.highAt = at; }
     });
     if (out.low==null) out.low = pick(x,'low','lower','line_low','floor','stop');
     if (out.high==null) out.high = pick(x,'high','upper','line_high','ceiling','target');
     return out;
   }
+  function cairoTime(v){
+    if (v==null || v==='') return null;
+    var t = parseAt(v);
+    if (t==null) return null;
+    try {
+      return new Intl.DateTimeFormat('ar-EG',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Africa/Cairo'}).format(new Date(t));
+    } catch(e){
+      var d = new Date(t);
+      var h = d.getHours()%12; if (h===0) h=12;
+      var m = ('0'+d.getMinutes()).slice(-2);
+      return h+':'+m+' '+(d.getHours()<12?'ص':'م');
+    }
+  }
   function watchState(x, price, low, high, lowHit, highHit){
     var s = pick(x,'state','alert','status','zone','flag');
     if (s!=null && String(s).trim()!=='') {
       var t = String(s).trim();
-      if (/^(hit|cross|crossed|broke|break|triggered|عدّى|عدى|كسر)$/i.test(t) || /hit|cross|break|beyond|عدّى|عدى|كسر/i.test(t)) return {t:'عدّى الخط', cls:'mid'};
+      if (/hit|cross|break|beyond|triggered|عدّى|عدى|كسر/i.test(t)) return {t:'عدّى الخط', cls:'mid'};
       if (/near|approaching|close|قريب/i.test(t)) return {t:'قريب من الخط', cls:''};
       if (/^(watching|watch|مراقبة)$/i.test(t)) return {t:'مراقبة', cls:''};
       if (/^(ok|normal|none|safe|fine|عادي)$/i.test(t)) return {t:'عادي', cls:''};
@@ -317,21 +333,29 @@ var MAX_ROWS = 5;
     var body = list.map(function(x){
       var price = pick(x,'price','px','price_usd','last');
       var chg = pick(x,'chg_1h','change_1h','pct_1h','h1','change1h','chg1h','pct1h','change_pct_1h');
-      var liq = pick(x,'liq','liquidity','liquidity_usd','liq_usd','liquidityUsd');
+      var liq = pick(x,'liq_usd','liq','liquidity','liquidity_usd');
       var wl = watchLines(x);
-      var low = wl.low, high = wl.high;
-      var pn = num(price,'money'), cn = pct(chg), ln = num(liq,'money'), lon = num(low,'money'), hin = num(high,'money');
-      var st = watchState(x, price==null?null:Number(price), low==null?null:Number(low), high==null?null:Number(high), wl.lowHit, wl.highHit);
-      var bits = [];
-      if (pn!=null) bits.push('السعر ' + pn);
-      if (cn!=null) bits.push('<span class="'+(Number(chg)>=0?'pos':'neg')+'">'+cn+'</span> · ١س');
-      if (ln!=null) bits.push('سيولة ' + ln);
-      var lines = [];
-      if (lon!=null) lines.push('<span class="'+(wl.lowHit?'neg':'')+'">تحت ' + lon + '</span>');
-      if (hin!=null) lines.push('<span class="'+(wl.highHit?'neg':'')+'">فوق ' + hin + '</span>');
+      var pn = num(price,'money'), cn = pct(chg), ln = num(liq,'money');
+      var lon = num(wl.low,'money'), hin = num(wl.high,'money');
+      var st = watchState(x, price==null?null:Number(price), wl.low==null?null:Number(wl.low), wl.high==null?null:Number(wl.high), wl.lowHit, wl.highHit);
+
+      var l1 = [];
+      if (pn!=null) l1.push(pn);
+      if (cn!=null) l1.push('<span class="'+(Number(chg)>=0?'pos':'neg')+'">'+cn+'</span> · ١س');
+
+      var l2 = [];
+      if (lon!=null) l2.push('تحت ' + lon);
+      if (hin!=null) l2.push('فوق ' + hin);
+
+      var hits = [];
+      if (wl.lowHit) hits.push('عدّى ' + (lon!=null?lon:num(wl.low,'money')) + ' لتحت' + (cairoTime(wl.lowAt)?' — '+cairoTime(wl.lowAt):''));
+      if (wl.highHit) hits.push('عدّى ' + (hin!=null?hin:num(wl.high,'money')) + ' لفوق' + (cairoTime(wl.highAt)?' — '+cairoTime(wl.highAt):''));
+
       return '<div class="row col"><div class="l"><b>'+coinLink(x.sym||x.name||x.coin||x.ticker, x)+'</b>'
-        + (bits.length?'<span>'+bits.join(' · ')+'</span>':'')
-        + (lines.length?'<span class="w2">'+lines.join(' · ')+'</span>':'')
+        + (l1.length?'<span>'+l1.join(' · ')+'</span>':'')
+        + (l2.length?'<span class="w2">'+l2.join(' · ')+'</span>':'')
+        + (hits.length?'<span class="w3 neg">'+hits.join(' · ')+'</span>':'')
+        + (ln!=null?'<span class="w2">سيولة ' + ln + '</span>':'')
         + '</div><div class="r">'+(st?'<span class="chip '+st.cls+'">'+esc(st.t)+'</span>':'')+'</div></div>';
     }).join('');
     return '<section><h2>المراقبة <span class="hint">'+list.length+'</span></h2>'+body+'</section>';
