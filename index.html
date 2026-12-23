@@ -311,7 +311,13 @@ var MAX_ROWS = 5;
     }
   }
   function watchState(x, price, low, high, lowHit, highHit){
-    var s = pick(x,'state','alert','status','zone','flag');
+    var z = (x && x.zone!=null) ? String(x.zone).trim().toLowerCase() : '';
+    if (z==='below') return {t:'تحت الخط', cls:'mid'};
+    if (z==='above') return {t:'فوق الخط', cls:'mid'};
+    if (z==='between') return {t:'بين الخطين', cls:''};
+    if (z==='none') return {t:'بلا خطوط', cls:''};
+    if (z==='unknown') return {t:'مش معروف', cls:''};
+    var s = pick(x,'state','alert','flag');
     if (s!=null && String(s).trim()!=='') {
       var t = String(s).trim();
       if (/hit|cross|break|beyond|triggered|عدّى|عدى|كسر/i.test(t)) return {t:'عدّى الخط', cls:'mid'};
@@ -374,6 +380,7 @@ var MAX_ROWS = 5;
       var p24 = pv(c24), p1 = pv(c1), pk = pv(kch), pd = pv(dch);
       var priceTxt = num(price,'money');
       var lon = num(wl.low,'money'), hin = num(wl.high,'money');
+      var statusTxt = (x.status!=null && String(x.status).trim()!=='') ? String(x.status).trim() : null;
       var hits = [];
       if (wl.lowHit) hits.push('عدّى ' + (lon!=null?lon:'—') + ' لتحت' + (cairoTime(wl.lowAt)?' — '+cairoTime(wl.lowAt):''));
       if (wl.highHit) hits.push('عدّى ' + (hin!=null?hin:'—') + ' لفوق' + (cairoTime(wl.highAt)?' — '+cairoTime(wl.highAt):''));
@@ -395,10 +402,11 @@ var MAX_ROWS = 5;
         +   cell('أعلى ١٠ (من غير البول)', top10==null||top10===''||isNaN(Number(top10))?'—':(Number(top10).toFixed(1)+'%'))
         +   cell('آخر قراءة', at? (cairoTime(at)||'—') : '—')
         + '</div>'
-        + ((lon!=null||hin!=null||hits.length)?'<div class="wl">'
-            + (lon!=null?'<span>تحت '+lon+'</span>':'')
-            + (hin!=null?'<span>فوق '+hin+'</span>':'')
-            + (hits.length?'<span class="whit">'+hits.join(' · ')+'</span>':'')
+        + ((statusTxt||lon!=null||hin!=null||hits.length)?'<div class="wl">'
+            + (statusTxt ? '<span>'+esc(statusTxt)+'</span>'
+                : ((lon!=null?'<span>تحت '+lon+'</span>':'') + (hin!=null?'<span>فوق '+hin+'</span>':'')))
+            + (hits.length ? '<span class="whit">'+hits.join(' · ')+'</span>'
+                : (x.any_hit===true ? '<span class="whit">الخط اتلمس قبل كده</span>' : ''))
             + '</div>':'')
         + '</div>';
     }).join('');
