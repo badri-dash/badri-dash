@@ -261,7 +261,7 @@ var MAX_ROWS = 5;
       if (a>=1e6) return (n/1e6).toFixed(2)+'M';
       if (a>=1e3) return (n/1e3).toFixed(1)+'K';
       if (a>=1) return n.toFixed(2);
-      if (a>0) return String(parseFloat(n.toPrecision(4)));
+      if (a>0) return n.toFixed(8).replace(/0+$/,'').replace(/\.$/,'');
       return '0';
     }
     return String(n);
@@ -271,14 +271,30 @@ var MAX_ROWS = 5;
     var n = Number(v);
     return (n>0?'+':'') + n.toFixed(1) + '%';
   }
-  function watchState(x, price, low, high){
+  function watchLines(x){
+    var out = {low:null, high:null, lowHit:false, highHit:false};
+    var arr = pick(x,'lines','line','levels');
+    if (Array.isArray(arr)) arr.forEach(function(l){
+      var t = String(pick(l,'type','kind','side','dir')||'').toLowerCase();
+      var lvl = pick(l,'level','value','px','price','at_price');
+      if (t==='below'||t==='low'||t==='lower'||t==='floor'||t==='down'){ out.low = lvl; out.lowHit = !!pick(l,'hit','crossed','triggered'); }
+      else if (t==='above'||t==='high'||t==='upper'||t==='ceiling'||t==='up'){ out.high = lvl; out.highHit = !!pick(l,'hit','crossed','triggered'); }
+    });
+    if (out.low==null) out.low = pick(x,'low','lower','line_low','floor','stop');
+    if (out.high==null) out.high = pick(x,'high','upper','line_high','ceiling','target');
+    return out;
+  }
+  function watchState(x, price, low, high, lowHit, highHit){
     var s = pick(x,'state','alert','status','zone','flag');
     if (s!=null && String(s).trim()!=='') {
       var t = String(s).trim();
-      if (/عدّى|عدى|كسر|cross|break|beyond/i.test(t)) return {t:t, cls:'mid'};
-      if (/قريب|near|approaching|close/i.test(t)) return {t:t, cls:''};
+      if (/^(hit|cross|crossed|broke|break|triggered|عدّى|عدى|كسر)$/i.test(t) || /hit|cross|break|beyond|عدّى|عدى|كسر/i.test(t)) return {t:'عدّى الخط', cls:'mid'};
+      if (/near|approaching|close|قريب/i.test(t)) return {t:'قريب من الخط', cls:''};
+      if (/^(watching|watch|مراقبة)$/i.test(t)) return {t:'مراقبة', cls:''};
+      if (/^(ok|normal|none|safe|fine|عادي)$/i.test(t)) return {t:'عادي', cls:''};
       return {t:t, cls:''};
     }
+    if (lowHit || highHit) return {t:'عدّى الخط', cls:'mid'};
     if (price!=null){
       if (low!=null && price<=low) return {t:'عدّى الخط', cls:'mid'};
       if (high!=null && price>=high) return {t:'عدّى الخط', cls:'mid'};
@@ -302,17 +318,17 @@ var MAX_ROWS = 5;
       var price = pick(x,'price','px','price_usd','last');
       var chg = pick(x,'chg_1h','change_1h','pct_1h','h1','change1h','chg1h','pct1h','change_pct_1h');
       var liq = pick(x,'liq','liquidity','liquidity_usd','liq_usd','liquidityUsd');
-      var low = pick(x,'low','lower','line_low','floor','low_line','lower_line','stop','stop_loss');
-      var high = pick(x,'high','upper','line_high','ceiling','high_line','upper_line','target','take_profit');
+      var wl = watchLines(x);
+      var low = wl.low, high = wl.high;
       var pn = num(price,'money'), cn = pct(chg), ln = num(liq,'money'), lon = num(low,'money'), hin = num(high,'money');
-      var st = watchState(x, price==null?null:Number(price), low==null?null:Number(low), high==null?null:Number(high));
+      var st = watchState(x, price==null?null:Number(price), low==null?null:Number(low), high==null?null:Number(high), wl.lowHit, wl.highHit);
       var bits = [];
       if (pn!=null) bits.push('السعر ' + pn);
       if (cn!=null) bits.push('<span class="'+(Number(chg)>=0?'pos':'neg')+'">'+cn+'</span> · ١س');
       if (ln!=null) bits.push('سيولة ' + ln);
       var lines = [];
-      if (lon!=null) lines.push('تحت ' + lon);
-      if (hin!=null) lines.push('فوق ' + hin);
+      if (lon!=null) lines.push('<span class="'+(wl.lowHit?'neg':'')+'">تحت ' + lon + '</span>');
+      if (hin!=null) lines.push('<span class="'+(wl.highHit?'neg':'')+'">فوق ' + hin + '</span>');
       return '<div class="row col"><div class="l"><b>'+coinLink(x.sym||x.name||x.coin||x.ticker, x)+'</b>'
         + (bits.length?'<span>'+bits.join(' · ')+'</span>':'')
         + (lines.length?'<span class="w2">'+lines.join(' · ')+'</span>':'')
