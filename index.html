@@ -394,7 +394,6 @@ var MAX_ROWS = 5;
         +   cell('الحاملين', ints(hold))
         +   cell('أعلى ١٠', top10==null||top10===''||isNaN(Number(top10))?'—':(Number(top10).toFixed(1)+'%'))
         +   cell('آخر قراءة', at? (cairoTime(at)||'—') : '—')
-        +   cell('الحالة', st?esc(st.t):'—')
         + '</div>'
         + ((lon!=null||hin!=null||hits.length)?'<div class="wl">'
             + (lon!=null?'<span>تحت '+lon+'</span>':'')
