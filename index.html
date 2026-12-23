@@ -59,6 +59,9 @@
   summary:after{content:" ←";color:var(--dimmer)}
   details[open] summary:after{content:" ↑"}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .two.wide{grid-template-columns:1fr;gap:10px;margin-bottom:10px}
+  @media (min-width:640px){.two.wide{grid-template-columns:1fr 1fr}}
+  a.cl{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
   .two section{margin-bottom:0}
   .foot{font-size:10.5px;color:var(--dimmer);text-align:center;margin-top:12px;line-height:1.7}
   .flash{min-height:60vh;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--dim)}
@@ -108,6 +111,12 @@ var MAX_ROWS = 5;
     return 'قبل ' + Math.floor(h/24) + ' يوم';
   }
   function pick(o){ for (var i=1;i<arguments.length;i++){ var k=arguments[i]; if (o && o[k]!=null) return o[k]; } return null; }
+  function coinLink(sym, item){
+    var key = pick(item,'pair','pairAddress','pair_address','ca','contract','mint','address');
+    var name = esc(sym);
+    if (!key) return name;
+    return '<a class="cl" href="https://dexscreener.com/solana/'+encodeURIComponent(String(key))+'" target="_blank" rel="noopener">'+name+'</a>';
+  }
   function hhmm(v){
     var s = String(v==null?'':v);
     var m = s.match(/(\d{1,2}):(\d{2})/);
@@ -204,13 +213,29 @@ var MAX_ROWS = 5;
   }
 
   function storyBlock(d){
-    if (!d.story) return '';
+    if (!d.story) return '<section><h2>قصة</h2><div class="na">مش متاح</div></section>';
     return '<section><h2>قصة <span class="hint">'+(d.story.length)+'</span></h2>'
-      + rows(d.story, function(s){
+      + (d.story.length ? d.story.map(function(s){
           var v = String(s.verdict||'').trim();
           var chip = (s.grade==null) ? '' : '<span class="chip '+(s.grade>=7?'ok':s.grade>=4?'mid':'')+'">'+s.grade+'/10</span>';
-          return '<div class="row col"><div class="l"><b>'+esc(s.sym)+'</b><span>'+esc(v)+'</span></div><div class="r">'+chip+'</div></div>';
-        }) + '</section>';
+          return '<div class="row col"><div class="l"><b>'+coinLink(s.sym, s)+'</b><span>'+esc(v)+'</span></div><div class="r">'+chip+'</div></div>';
+        }).join('') : '<div class="na">لسه</div>')
+      + '</section>';
+  }
+
+  function communityBlock(d){
+    var c = d.community;
+    var list = null;
+    if (Array.isArray(c)) list = c;
+    else if (c && Array.isArray(c.coins)) list = c.coins;
+    var body;
+    if (!list || !list.length) body = '<div class="na">لسه</div>';
+    else body = list.map(function(x){
+      var v = String(x.verdict||'').trim();
+      var chip = (x.grade==null) ? '' : '<span class="chip '+(x.grade>=7?'ok':x.grade>=4?'mid':'')+'">'+x.grade+'/10</span>';
+      return '<div class="row col"><div class="l"><b>'+coinLink(x.sym||x.coin, x)+'</b><span>'+esc(v)+'</span></div><div class="r">'+chip+'</div></div>';
+    }).join('');
+    return '<section><h2>مجتمع <span class="hint">'+(list?list.length:0)+'</span></h2>'+body+'</section>';
   }
 
   function render(d){
@@ -221,7 +246,7 @@ var MAX_ROWS = 5;
     app.className = '';
     app.innerHTML = '<div class="top"><div class="brand">بدري · الكتاب</div>'
       + '<div class="stamp'+(stale?' stale':'')+'">'+esc(stampTxt)+'</div></div>'
-      + hero(d.today) + kpis(d.today) + grades(d) + openBlock(d) + ladderBlock(d) + storyBlock(d) + daysBlock(d)
+      + hero(d.today) + kpis(d.today) + grades(d) + openBlock(d) + ladderBlock(d) + '<div class="two wide">' + storyBlock(d) + communityBlock(d) + '</div>' + daysBlock(d)
       + '<div class="foot">الأرقام من المحرك · الصفحة بتقرا snapshot بس<br>الأيام بتوقيت القاهرة</div>';
   }
 
