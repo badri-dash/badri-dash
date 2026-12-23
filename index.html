@@ -261,9 +261,8 @@ var MAX_ROWS = 5;
       if (a>=1e6) return (n/1e6).toFixed(2)+'M';
       if (a>=1e3) return (n/1e3).toFixed(1)+'K';
       if (a>=1) return n.toFixed(2);
-      if (a>=0.01) return n.toFixed(4);
-      if (a===0) return '0';
-      return n.toPrecision(4);
+      if (a>0) return String(parseFloat(n.toPrecision(4)));
+      return '0';
     }
     return String(n);
   }
