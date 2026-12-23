@@ -425,11 +425,12 @@ var MAX_ROWS = 5;
     if (!slot) return;
     try {
       fetchWatch().then(function(w){
-        if (!w) return;
-        var html = watchBlock(w);
-        if (html) slot.innerHTML = html;
-      }).catch(function(){});
-    } catch(e){}
+        if (!w) { slot.setAttribute('data-watch-err','no-data'); return; }
+        var html;
+        try { html = watchBlock(w); } catch(e){ slot.setAttribute('data-watch-err','render:'+(e&&e.message||e)); return; }
+        if (html) slot.innerHTML = html; else slot.setAttribute('data-watch-err','empty');
+      }).catch(function(e){ slot.setAttribute('data-watch-err','fetch:'+(e&&e.message||e)); });
+    } catch(e){ slot.setAttribute('data-watch-err','sync:'+(e&&e.message||e)); }
   }
 
   function render(d){
