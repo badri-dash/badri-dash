@@ -113,12 +113,13 @@ var MAX_ROWS = 5;
   }
   function pick(o){ for (var i=1;i<arguments.length;i++){ var k=arguments[i]; if (o && o[k]!=null) return o[k]; } return null; }
   function coinLink(sym, item){
-    var keys=['pair','pairAddress','pair_address','ca','contract','mint','address'], key='';
-    for (var i=0;i<keys.length;i++){ var v=item?item[keys[i]]:null; if (v!=null && String(v).trim()!==''){ key=String(v).trim(); break; } }
+    var keys=['ca','contract','mint','address'], ca='';
+    for (var i=0;i<keys.length;i++){ var v=item?item[keys[i]]:null; if (v!=null && String(v).trim()!==''){ ca=String(v).trim(); break; } }
     var name = esc(sym);
-    if (!key) return name;
-    return '<a class="cl" href="https://dexscreener.com/solana/'+encodeURIComponent(String(key))+'" target="_blank" rel="noopener">'+name+'</a>';
+    if (!ca) return name;
+    return '<a class="cl" href="https://pump.fun/coin/'+encodeURIComponent(ca)+'" target="_blank" rel="noopener">'+name+'</a>';
   }
+
   function hhmm(v){
     var s = String(v==null?'':v);
     var m = s.match(/(\d{1,2}):(\d{2})/);
