@@ -392,7 +392,7 @@ var MAX_ROWS = 5;
         +   cell('جانب التوكن', num(baseR,'money')!=null?num(baseR,'money'):'—')
         +   cell('جانب المقابل'+(quote?' ('+esc(quote)+')':''), num(quoteR,'money')!=null?num(quoteR,'money'):'—')
         +   cell('الحاملين', ints(hold))
-        +   cell('أعلى ١٠', top10==null||top10===''||isNaN(Number(top10))?'—':(Number(top10).toFixed(1)+'%'))
+        +   cell('أعلى ١٠ (من غير البول)', top10==null||top10===''||isNaN(Number(top10))?'—':(Number(top10).toFixed(1)+'%'))
         +   cell('آخر قراءة', at? (cairoTime(at)||'—') : '—')
         + '</div>'
         + ((lon!=null||hin!=null||hits.length)?'<div class="wl">'
