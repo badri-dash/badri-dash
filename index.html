@@ -425,12 +425,13 @@ var MAX_ROWS = 5;
     if (!slot) return;
     try {
       fetchWatch().then(function(w){
-        if (!w) { slot.setAttribute('data-watch-err','no-data'); return; }
+        if (!w) { slot.innerHTML = ''; slot.setAttribute('data-watch-err','no-data'); return; }
         var html;
-        try { html = watchBlock(w); } catch(e){ slot.setAttribute('data-watch-err','render:'+(e&&e.message||e)); return; }
-        if (html) slot.innerHTML = html; else slot.setAttribute('data-watch-err','empty');
-      }).catch(function(e){ slot.setAttribute('data-watch-err','fetch:'+(e&&e.message||e)); });
-    } catch(e){ slot.setAttribute('data-watch-err','sync:'+(e&&e.message||e)); }
+        try { html = watchBlock(w); } catch(e){ slot.innerHTML = ''; slot.setAttribute('data-watch-err','render:'+(e&&e.message||e)); return; }
+        if (html) { slot.innerHTML = html; slot.removeAttribute('data-watch-err'); }
+        else { slot.innerHTML = ''; slot.setAttribute('data-watch-err','empty'); }
+      }).catch(function(e){ slot.innerHTML = ''; slot.setAttribute('data-watch-err','fetch:'+(e&&e.message||e)); });
+    } catch(e){ slot.innerHTML = ''; slot.setAttribute('data-watch-err','sync:'+(e&&e.message||e)); }
   }
 
   function render(d){
@@ -441,7 +442,7 @@ var MAX_ROWS = 5;
     app.className = '';
     app.innerHTML = '<div class="top"><div class="brand">بدري · الكتاب</div>'
       + '<div class="stamp'+(stale?' stale':'')+'">'+esc(stampTxt)+'</div></div>'
-      + hero(d.today) + kpis(d.today) + grades(d) + openBlock(d) + ladderBlock(d) + '<div class="two wide">' + storyBlock(d) + communityBlock(d) + '</div>' + '<div id="watchslot"></div>' + daysBlock(d)
+      + hero(d.today) + kpis(d.today) + grades(d) + openBlock(d) + ladderBlock(d) + '<div class="two wide">' + storyBlock(d) + communityBlock(d) + '</div>' + '<div id="watchslot"><section><h2>المراقبة</h2><div class="na">بيحمّل…</div></section></div>' + daysBlock(d)
       + '<div class="foot">الأرقام من المحرك · الصفحة بتقرا snapshot بس<br>الأيام بتوقيت القاهرة</div>';
     loadWatch();
   }
