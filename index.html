@@ -161,13 +161,23 @@ var MAX_ROWS = 5;
     return head + '<details><summary>شوف الكل ('+list.length+')</summary>'+rest+'</details>';
   }
 
+  function gradeChip(o){
+    if (!o) return '';
+    var g = (o.grade==null?null:o.grade), of = (o.grade_of==null?null:o.grade_of);
+    var text = (o.grade_text!=null && String(o.grade_text).trim()!=='') ? String(o.grade_text).trim() : '';
+    if (!text && g!=null && of!=null) text = g+'/'+of;
+    if (!text && g!=null) text = g+'/10';
+    if (!text) return '';
+    var ratio = (g!=null && of) ? (g/of) : (g!=null ? g/10 : 0);
+    var cls = ratio>=0.7 ? 'ok' : (ratio>=0.4 ? 'mid' : '');
+    return '<span class="chip '+cls+'">'+esc(text)+'</span>';
+  }
+
   function grades(d){
     if (!d.story) return '<section><h2>درجة العملة</h2><div class="na">مش متاح</div></section>';
-    return '<section><h2>درجة العملة <span class="hint">آخر اللي دخل · من ١٠</span></h2>'
+    return '<section><h2>درجة العملة <span class="hint">آخر اللي دخل</span></h2>'
       + rows(d.story, function(s){
-          var g = s.grade;
-          var chip = (g==null) ? '<span class="chip">لسه</span>'
-            : '<span class="chip '+(g>=7?'ok':g>=4?'mid':'')+'">'+g+'/10</span>';
+          var chip = gradeChip(s) || '<span class="chip">لسه</span>';
           return '<div class="row col"><div class="l"><b>'+esc(s.sym)+'</b><span>'+esc(s.verdict||'')+'</span></div><div class="r">'+chip+'</div></div>';
         }) + '</section>';
   }
@@ -220,7 +230,7 @@ var MAX_ROWS = 5;
     return '<section><h2>قصة <span class="hint">'+(d.story.length)+'</span></h2>'
       + (d.story.length ? d.story.map(function(s){
           var v = String(s.verdict||'').trim();
-          var chip = (s.grade==null) ? '' : '<span class="chip '+(s.grade>=7?'ok':s.grade>=4?'mid':'')+'">'+s.grade+'/10</span>';
+          var chip = gradeChip(s);
           return '<div class="row col"><div class="l"><b>'+coinLink(s.sym, s)+'</b><span>'+esc(v)+'</span></div><div class="r">'+chip+'</div></div>';
         }).join('') : '<div class="na">لسه</div>')
       + '</section>';
@@ -235,7 +245,7 @@ var MAX_ROWS = 5;
     if (!list || !list.length) body = '<div class="na">لسه</div>';
     else body = list.map(function(x){
       var v = String(x.verdict||'').trim();
-      var chip = (x.grade==null) ? '' : '<span class="chip '+(x.grade>=7?'ok':x.grade>=4?'mid':'')+'">'+x.grade+'/10</span>';
+      var chip = gradeChip(x);
       return '<div class="row col"><div class="l"><b>'+coinLink(x.sym||x.coin, x)+'</b><span>'+esc(v)+'</span></div><div class="r">'+chip+'</div></div>';
     }).join('');
     return '<section><h2>مجتمع <span class="hint">'+(list?list.length:0)+'</span></h2>'+body+'</section>';
