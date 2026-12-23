@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>بدري — الكتاب</title>
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#14171c; --panel2:#1b2027; --line:#252b34;
+    --fg:#f2f5f8; --dim:#8b96a5; --dimmer:#5f6a78;
+    --pos:#31c46a; --neg:#ef5350; --warn:#e0a63a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Kufi Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif;
+    font-variant-numeric:tabular-nums;padding:14px 14px calc(18px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .brand{font-size:13px;color:var(--dim);letter-spacing:.4px}
+  .stamp{font-size:11px;color:var(--dimmer)}
+  .stamp.stale{color:var(--warn)}
+  .hero{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px;margin-bottom:10px}
+  .hero .lbl{font-size:12px;color:var(--dim);margin-bottom:2px}
+  .hero .big{font-size:56px;line-height:1.02;font-weight:800;letter-spacing:-1.5px}
+  .hero .big small{font-size:22px;font-weight:700;color:var(--dim);margin-inline-start:4px}
+  .hero .sub{font-size:13px;color:var(--dim);margin-top:6px}
+  .pos{color:var(--pos)} .neg{color:var(--neg)}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 8px;text-align:center;overflow:hidden}
+  .kpi .k{font-size:10.5px;color:var(--dim);white-space:nowrap}
+  .kpi .v{font-size:17px;font-weight:700;margin-top:2px;white-space:nowrap}
+  .kpi .v.sm{font-size:13px}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:10px}
+  h2{font-size:12px;font-weight:600;color:var(--dim);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+  h2 .hint{font-size:10.5px;color:var(--dimmer);font-weight:400}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+  .row:first-of-type{border-top:0}
+  .row .l{display:flex;align-items:center;gap:7px;min-width:0}
+  .row .l b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .l span{font-size:11.5px;color:var(--dim);white-space:nowrap}
+  .row .r{font-weight:700;white-space:nowrap}
+  .chip{font-size:10.5px;border:1px solid var(--line);border-radius:99px;padding:1px 7px;color:var(--dim);white-space:nowrap}
+  .chip.ok{color:var(--pos);border-color:rgba(49,196,106,.35)}
+  .chip.mid{color:var(--warn);border-color:rgba(224,166,58,.35)}
+  .na{color:var(--dimmer);font-size:12.5px}
+  .note{font-size:10.5px;color:var(--dimmer);margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
+  .row.col .l{flex-direction:column;align-items:flex-start;gap:0;flex:1 1 auto;min-width:0}
+  .row.col .l b{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row.col .l span{margin-top:1px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row.col .r{flex:0 0 auto;margin-inline-start:8px}
+  .row.stack{display:block}
+  .row.stack .l b{white-space:normal}
+  .row.stack .r{margin-top:2px;font-size:13.5px;text-align:start}
+  .row .r .dim{color:var(--dim);font-weight:500;font-size:11.5px}
+  .num{direction:ltr;unicode-bidi:isolate;display:inline-block}
+  details{margin-top:2px}
+  summary{list-style:none;cursor:pointer;font-size:11.5px;color:var(--dim);padding:6px 0 2px}
+  summary::-webkit-details-marker{display:none}
+  summary:after{content:" ←";color:var(--dimmer)}
+  details[open] summary:after{content:" ↑"}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .two section{margin-bottom:0}
+  .foot{font-size:10.5px;color:var(--dimmer);text-align:center;margin-top:12px;line-height:1.7}
+  .flash{min-height:60vh;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--dim)}
+  @media (min-width:560px){.grid{grid-template-columns:repeat(4,1fr)}}
+  @media (min-width:640px){body{padding:22px 22px 26px}.hero .big{font-size:72px}.kpi .v{font-size:20px}}
+  @media (max-width:359px){.hero .big{font-size:46px}.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div id="app" class="flash">بجيب الأرقام…</div>
+<script>
+/* المصدر الوحيد: /snapshot على نفس الدومين */
+var DATA_URL = "./snapshot.json";
+var MAX_ROWS = 5;
+
+(function(){
+  var app = document.getElementById('app');
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function num(n, d){
+    if (n==null || isNaN(n)) return null;
+    var v = Math.abs(n);
+    var s = (v>=1000) ? Math.round(v).toLocaleString('en-US') : v.toFixed(d==null?2:d);
+    return '\u200E' + (n>0?'+':n<0?'−':'') + s;
+  }
+  function usd(n){ var s = num(n); return s==null?null:s+'$'; }
+  function pct(n){ var s = num(n,1); return s==null?null:s+'%'; }
+  function pct2(n){ var v=num(n,2); return v==null?null:v+'%'; }
+  function pctAbs(n){ return n==null||isNaN(n) ? null : (Math.round(n*10)/10)+'%'; }
+  function cls(n){ return n>0?'pos':n<0?'neg':''; }
+  function na(){ return '<span class="na">مش متاح</span>'; }
+  function parseAt(v){
+    if (!v) return null;
+    var t = Date.parse(v);
+    if (!isNaN(t)) return t;
+    var m = String(v).match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})/);
+    if (m) { t = Date.parse(m[1]+'T'+(m[2].length<2?'0'+m[2]:m[2])+':'+m[3]+':00+02:00'); if(!isNaN(t)) return t; }
+    return null;
+  }
+  function ago(ts){
+    if (ts==null) return null;
+    var m = Math.round((Date.now()-ts)/60000);
+    if (m < 1) return 'دلوقتي';
+    if (m < 60) return 'قبل ' + m + ' دقيقة';
+    var h = Math.floor(m/60);
+    if (h < 24) return 'قبل ' + h + ' ساعة';
+    return 'قبل ' + Math.floor(h/24) + ' يوم';
+  }
+  function pick(o){ for (var i=1;i<arguments.length;i++){ var k=arguments[i]; if (o && o[k]!=null) return o[k]; } return null; }
+  function hhmm(v){
+    var s = String(v==null?'':v);
+    var m = s.match(/(\d{1,2}):(\d{2})/);
+    return m ? (m[1].length<2?'0'+m[1]:m[1])+':'+m[2] : s.slice(0,5);
+  }
+
+  function hero(t){
+    if (!t || t.net_usd == null) {
+      return '<div class="hero"><div class="lbl">النهاردة · توقيت القاهرة</div>'
+        + '<div class="big na" style="font-size:34px">مش متاح</div></div>';
+    }
+    var sign = t.net_usd>0?'+':t.net_usd<0?'−':'';
+    var abs = Math.abs(t.net_usd);
+    var big = abs>=1000 ? Math.round(abs).toLocaleString('en-US') : abs.toFixed(2);
+    var sub = [];
+    if (t.closed != null) sub.push(t.closed + ' صفقة مقفولة');
+    if (t.wins != null) sub.push(t.wins + ' كسبانة');
+    if (pick(t,'win_rate','winRate') != null) sub.push('فوز ' + pctAbs(pick(t,'win_rate','winRate')));
+    return '<div class="hero"><div class="lbl">النهاردة · توقيت القاهرة</div>'
+      + '<div class="big '+cls(t.net_usd)+'"><span class="num">'+sign+big+'<small>$</small></span></div>'
+      + '<div class="sub">'+esc(sub.join(' · '))+'</div></div>';
+  }
+
+  function kpis(t){
+    if (!t) return '';
+    var best = t.best ? '<div class="kpi"><div class="k">أحسن صفقة</div><div class="v sm '+cls(t.best.pct)+'">'+esc(t.best.sym||'')+' '+esc(pct(t.best.pct)||'')+'</div></div>' : '';
+    var worst = t.worst ? '<div class="kpi"><div class="k">أوحش صفقة</div><div class="v sm '+cls(t.worst.pct)+'">'+esc(t.worst.sym||'')+' '+esc(pct(t.worst.pct)||'')+'</div></div>' : '';
+    return '<div class="grid">'
+      + '<div class="kpi"><div class="k">نسبة الفوز</div><div class="v"><span class="num">'+(pick(t,'win_rate','winRate')!=null?esc(pctAbs(pick(t,'win_rate','winRate'))):'—')+'</span></div></div>'
+      + '<div class="kpi"><div class="k">مقفولة</div><div class="v">'+(t.closed!=null?t.closed:'—')+'</div></div>'
+      + best + worst + '</div>';
+  }
+
+  function rows(list, build){
+    if (!list || !list.length) return '<div class="row"><div class="l"><b>مفيش حاجة</b></div></div>';
+    var head = list.slice(0,MAX_ROWS).map(build).join('');
+    if (list.length <= MAX_ROWS) return head;
+    var rest = list.slice(MAX_ROWS).map(build).join('');
+    return head + '<details><summary>شوف الكل ('+list.length+')</summary>'+rest+'</details>';
+  }
+
+  function grades(d){
+    if (!d.story) return '<section><h2>درجة العملة</h2><div class="na">مش متاح</div></section>';
+    return '<section><h2>درجة العملة <span class="hint">آخر اللي دخل · من ١٠</span></h2>'
+      + rows(d.story, function(s){
+          var g = s.grade;
+          var chip = (g==null) ? '<span class="chip">لسه</span>'
+            : '<span class="chip '+(g>=7?'ok':g>=4?'mid':'')+'">'+g+'/10</span>';
+          return '<div class="row col"><div class="l"><b>'+esc(s.sym)+'</b><span>'+esc(s.verdict||'')+'</span></div><div class="r">'+chip+'</div></div>';
+        }) + '</section>';
+  }
+
+  function openBlock(d){
+    if (!d.open) return '<section><h2>مفتوح دلوقتي</h2><div class="na">مش متاح</div></section>';
+    if (!d.open.length) return '<section><h2>مفتوح دلوقتي</h2><div class="row"><div class="l"><b>مفيش مركز مفتوح</b></div></div></section>';
+    return '<section><h2>مفتوح دلوقتي <span class="hint">'+d.open.length+'</span></h2>'
+      + rows(d.open, function(o){
+          var pl = (o.pl_pct==null) ? '<span class="na">مش متاح</span>' : '<span class="num '+cls(o.pl_pct)+'">'+esc(pct(o.pl_pct))+'</span>';
+          var meta = [];
+          if (o.entry) meta.push(hhmm(o.entry));
+          var age = pick(o,'age_min','ageMin'); if (age!=null) meta.push(age+'د');
+          return '<div class="row"><div class="l"><b>'+esc(o.sym)+'</b><span>'+esc(meta.join(' · '))+'</span></div><div class="r">'+pl+'</div></div>';
+        }) + '</section>';
+  }
+
+  function ladderBlock(d){
+    var L = d.ladder;
+    if (!L) return '<section><h2>السلم مقابل الحقيقي</h2><div class="na">مش متاح</div></section>';
+    function line(name, b){
+      if (!b) return '';
+      return '<div class="row stack"><div class="l"><b>'+name+'</b></div>'
+        + '<div class="r num"><span class="dim">حقيقي </span>'+esc(pct2(pick(b,'real_pct','real'))||'—')+'<span class="dim"> · سلم </span>'+esc(pct2(pick(b,'ladder_pct','ladder'))||'—')+'</div></div>';
+    }
+    var d1 = L.n80 ? pick(L.n80,'diff_pct','diff') : null;
+    return '<section><h2>السلم مقابل الحقيقي <span class="hint">قياس بس</span></h2>'
+      + line('٨٠ صف · مع التقدير', L.n80)
+      + line('٧٩ صف · مقاس كامل', L.n79)
+      + '<div class="row"><div class="l"><b>الفرق التراكمي</b></div><div class="r '+cls(d1)+'"><span class="num">'+esc(pct2(d1)||'—')+'</span></div></div>'
+      + '<div class="note">نسب مئوية، مش دولارات — حجم الصفقة ٥٠ دولار</div>'
+      + '</section>';
+  }
+
+  function daysBlock(d){
+    var list = d.days7;
+    if (!list || !list.length) return '<section><h2>آخر ٧ أيام</h2><div class="na">مش متاح</div></section>';
+    return '<section><h2>آخر ٧ أيام <span class="hint">صافي كل يوم · دولار</span></h2>'
+      + rows(list.slice(0,7), function(x){
+          var day = String(pick(x,'day','date')||'').slice(5);
+          var n = pick(x,'closed','n');
+          var usdVal = pick(x,'net_usd','real');
+          return '<div class="row"><div class="l"><b>'+esc(day)+'</b><span>'+(n!=null?n+' صفقة':'')+'</span></div>'
+            + '<div class="r '+cls(usdVal)+'"><span class="num">'+esc(usd(usdVal)||'—')+'</span></div></div>';
+        }) + '</section>';
+  }
+
+  function storyBlock(d){
+    if (!d.story) return '';
+    return '<section><h2>قصة <span class="hint">'+(d.story.length)+'</span></h2>'
+      + rows(d.story, function(s){
+          var v = String(s.verdict||'').trim();
+          var chip = (s.grade==null) ? '' : '<span class="chip '+(s.grade>=7?'ok':s.grade>=4?'mid':'')+'">'+s.grade+'/10</span>';
+          return '<div class="row col"><div class="l"><b>'+esc(s.sym)+'</b><span>'+esc(v)+'</span></div><div class="r">'+chip+'</div></div>';
+        }) + '</section>';
+  }
+
+  function render(d){
+    if (!d || d.ok === false) { fail(); return; }
+    var at = parseAt(d.at) || parseAt(d.sheetUpdated) || parseAt(d.received_at);
+    var stale = at!=null && (Date.now()-at)/60000 > 30;
+    var stampTxt = at ? ('آخر تحديث ' + ago(at)) : 'وقت التحديث مش متاح';
+    app.className = '';
+    app.innerHTML = '<div class="top"><div class="brand">بدري · الكتاب</div>'
+      + '<div class="stamp'+(stale?' stale':'')+'">'+esc(stampTxt)+'</div></div>'
+      + hero(d.today) + kpis(d.today) + grades(d) + openBlock(d) + ladderBlock(d) + storyBlock(d) + daysBlock(d)
+      + '<div class="foot">الأرقام من المحرك · الصفحة بتقرا snapshot بس<br>الأيام بتوقيت القاهرة</div>';
+  }
+
+  function empty(){
+    app.className = '';
+    app.innerHTML = '<div class="top"><div class="brand">بدري · الكتاب</div><div class="stamp">لسه مفيش بيانات</div></div>'
+      + '<div class="hero"><div class="lbl">النهاردة · توقيت القاهرة</div><div class="big na" style="font-size:30px">لسه مفيش بيانات</div>'
+      + '<div class="sub">المحرك لسه مابعتش أول snapshot</div></div>';
+  }
+  function fail(){
+    app.className = '';
+    app.innerHTML = '<div class="top"><div class="brand">بدري · الكتاب</div><div class="stamp stale">تعذر التحديث</div></div>'
+      + '<div class="hero"><div class="lbl">النهاردة · توقيت القاهرة</div><div class="big na" style="font-size:30px">مش متاح</div></div>'
+      + '<section><h2>الأرقام</h2><div class="na">مفيش قراءة من المصدر دلوقتي. لو الصفحة واقفة على السطر ده، جرّب تحديث أو افتحها على شبكة تانية.</div></section>';
+  }
+
+  function getJSON(url, ok, err){
+    if (typeof fetch === 'function') {
+      fetch(url, {cache:'no-store'}).then(function(r){
+        if (r.status === 204) { ok(null); return; }
+        if (!r.ok) { err(); return; }
+        return r.json().then(ok, err);
+      })['catch'](err);
+      return;
+    }
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, true);
+      x.onreadystatechange = function(){
+        if (x.readyState !== 4) return;
+        if (x.status === 204) { ok(null); return; }
+        if (x.status < 200 || x.status >= 300) { err(); return; }
+        try { ok(JSON.parse(x.responseText)); } catch (e) { err(); }
+      };
+      x.send(null);
+    } catch (e) { err(); }
+  }
+
+  function load(){
+    var done = false;
+    var t = setTimeout(function(){ if (!done) { done = true; fail(); } }, 12000);
+    getJSON(DATA_URL + '?t=' + Date.now(), function(d){
+      if (done) return; done = true; clearTimeout(t);
+      if (d == null) empty(); else render(d);
+    }, function(){
+      if (done) return; done = true; clearTimeout(t);
+      fail();
+    });
+  }
+  load();
+  setInterval(load, 15*60*1000);
+})();
+</script>
+</body>
+</html>
