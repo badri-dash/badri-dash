@@ -52,6 +52,7 @@
   .row.stack .l b{white-space:normal}
   .row.stack .r{margin-top:2px;font-size:13.5px;text-align:start}
   .row .r .dim{color:var(--dim);font-weight:500;font-size:11.5px}
+  .row.col .l span.w2{color:var(--dimmer);font-size:11px}
   .num{direction:ltr;unicode-bidi:isolate;display:inline-block}
   details{margin-top:2px}
   summary{list-style:none;cursor:pointer;font-size:11.5px;color:var(--dim);padding:6px 0 2px}
@@ -251,6 +252,90 @@ var MAX_ROWS = 5;
     return '<section><h2>مجتمع <span class="hint">'+(list?list.length:0)+'</span></h2>'+body+'</section>';
   }
 
+  var WATCH_URL = 'https://raw.githubusercontent.com/badri-dash/badri-dash/main/watch.json';
+  function num(v, kind){
+    if (v==null || v==='' || isNaN(Number(v))) return null;
+    var n = Number(v);
+    if (kind==='money'){
+      var a = Math.abs(n);
+      if (a>=1e6) return (n/1e6).toFixed(2)+'M';
+      if (a>=1e3) return (n/1e3).toFixed(1)+'K';
+      if (a>=1) return n.toFixed(2);
+      if (a>=0.01) return n.toFixed(4);
+      if (a===0) return '0';
+      return n.toPrecision(4);
+    }
+    return String(n);
+  }
+  function pct(v){
+    if (v==null || v==='' || isNaN(Number(v))) return null;
+    var n = Number(v);
+    return (n>0?'+':'') + n.toFixed(1) + '%';
+  }
+  function watchState(x, price, low, high){
+    var s = pick(x,'state','alert','status','zone','flag');
+    if (s!=null && String(s).trim()!=='') {
+      var t = String(s).trim();
+      if (/عدّى|عدى|كسر|cross|break|beyond/i.test(t)) return {t:t, cls:'mid'};
+      if (/قريب|near|approaching|close/i.test(t)) return {t:t, cls:''};
+      return {t:t, cls:''};
+    }
+    if (price!=null){
+      if (low!=null && price<=low) return {t:'عدّى الخط', cls:'mid'};
+      if (high!=null && price>=high) return {t:'عدّى الخط', cls:'mid'};
+      var near = false;
+      if (low!=null && low>0 && Math.abs(price-low)/low <= 0.02) near = true;
+      if (high!=null && high>0 && Math.abs(price-high)/high <= 0.02) near = true;
+      if (near) return {t:'قريب من الخط', cls:''};
+      return {t:'عادي', cls:''};
+    }
+    return null;
+  }
+  function watchBlock(w){
+    var list = null;
+    if (Array.isArray(w)) list = w;
+    else if (w && Array.isArray(w.coins)) list = w.coins;
+    else if (w && Array.isArray(w.items)) list = w.items;
+    else if (w && Array.isArray(w.watch)) list = w.watch;
+    else if (w && Array.isArray(w.rows)) list = w.rows;
+    if (!list || !list.length) return '';
+    var body = list.map(function(x){
+      var price = pick(x,'price','px','price_usd','last');
+      var chg = pick(x,'chg_1h','change_1h','pct_1h','h1','change1h','chg1h','pct1h','change_pct_1h');
+      var liq = pick(x,'liq','liquidity','liquidity_usd','liq_usd','liquidityUsd');
+      var low = pick(x,'low','lower','line_low','floor','low_line','lower_line','stop','stop_loss');
+      var high = pick(x,'high','upper','line_high','ceiling','high_line','upper_line','target','take_profit');
+      var pn = num(price,'money'), cn = pct(chg), ln = num(liq,'money'), lon = num(low,'money'), hin = num(high,'money');
+      var st = watchState(x, price==null?null:Number(price), low==null?null:Number(low), high==null?null:Number(high));
+      var bits = [];
+      if (pn!=null) bits.push('السعر ' + pn);
+      if (cn!=null) bits.push('<span class="'+(Number(chg)>=0?'pos':'neg')+'">'+cn+'</span> · ١س');
+      if (ln!=null) bits.push('سيولة ' + ln);
+      var lines = [];
+      if (lon!=null) lines.push('تحت ' + lon);
+      if (hin!=null) lines.push('فوق ' + hin);
+      return '<div class="row col"><div class="l"><b>'+coinLink(x.sym||x.name||x.coin||x.ticker, x)+'</b>'
+        + (bits.length?'<span>'+bits.join(' · ')+'</span>':'')
+        + (lines.length?'<span class="w2">'+lines.join(' · ')+'</span>':'')
+        + '</div><div class="r">'+(st?'<span class="chip '+st.cls+'">'+esc(st.t)+'</span>':'')+'</div></div>';
+    }).join('');
+    return '<section><h2>المراقبة <span class="hint">'+list.length+'</span></h2>'+body+'</section>';
+  }
+  function loadWatch(){
+    var slot = document.getElementById('watchslot');
+    if (!slot) return;
+    try {
+      fetch(WATCH_URL + '?t=' + Date.now()).then(function(r){
+        if (!r.ok) return null;
+        return r.json();
+      }).then(function(w){
+        if (!w) return;
+        var html = watchBlock(w);
+        if (html) slot.innerHTML = html;
+      }).catch(function(){});
+    } catch(e){}
+  }
+
   function render(d){
     if (!d || d.ok === false) { fail(); return; }
     var at = parseAt(d.at) || parseAt(d.sheetUpdated) || parseAt(d.received_at);
@@ -259,8 +344,9 @@ var MAX_ROWS = 5;
     app.className = '';
     app.innerHTML = '<div class="top"><div class="brand">بدري · الكتاب</div>'
       + '<div class="stamp'+(stale?' stale':'')+'">'+esc(stampTxt)+'</div></div>'
-      + hero(d.today) + kpis(d.today) + grades(d) + openBlock(d) + ladderBlock(d) + '<div class="two wide">' + storyBlock(d) + communityBlock(d) + '</div>' + daysBlock(d)
+      + hero(d.today) + kpis(d.today) + grades(d) + openBlock(d) + ladderBlock(d) + '<div class="two wide">' + storyBlock(d) + communityBlock(d) + '</div>' + '<div id="watchslot"></div>' + daysBlock(d)
       + '<div class="foot">الأرقام من المحرك · الصفحة بتقرا snapshot بس<br>الأيام بتوقيت القاهرة</div>';
+    loadWatch();
   }
 
   function empty(){
