@@ -1,0 +1,5 @@
+{"at":"2026-12-23 15:20","coins":[
+ {"sym":"TEST-COIN-A","ca":"6SjiDj8z9BrMdUCiYAYbJ4pqGM2ofpgWpKd8fuTG1qu8","price":0.0003746,"chg_1h":12.4,"liquidity":960000,"low":0.00031,"high":0.0009},
+ {"sym":"TEST-COIN-B","ca":"5b5prUum7FHfEhbsAkv2Y5SLxNu8xsg9p6PNhJ2kpump","price":0.0003161,"chg_1h":-3.2,"liquidity":662000,"low":0.00031,"high":0.0009},
+ {"sym":"TEST-COIN-C","ca":"","price":0.002,"chg_1h":0,"liquidity":12000,"low":0.0019,"high":0.0021}
+]}
