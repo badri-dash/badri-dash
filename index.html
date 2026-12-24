@@ -105,6 +105,7 @@ var MAX_ROWS = 5;
   function pct(n){ var s = num(n,1); return s==null?null:s+'%'; }
   function pct2(n){ var v=num(n,2); return v==null?null:v+'%'; }
   function pts(n){ var v=num(n,2); return v==null?null:'\u2066'+v+'\u2069'+' نقطة'; }
+  function ISO(t){ return '\u2066'+t+'\u2069'; }
   function pctAbs(n){ return n==null||isNaN(n) ? null : (Math.round(n*10)/10)+'%'; }
   function cls(n){ return n>0?'pos':n<0?'neg':''; }
   function na(){ return '<span class="na">مش متاح</span>'; }
@@ -224,7 +225,7 @@ var MAX_ROWS = 5;
       + line('٧٩ صف · مقاس كامل', L.n79)
       + '<div class="row"><div class="l"><b>الفرق التراكمي</b></div><div class="r '+cls(d1)+'"><span class="num">'+esc(pts(d1)||'—')+'</span></div></div>'
       + (u1==null ? '' : '<div class="eq">بالدولار: '+esc('\u2066'+(usd(u1)||'—')+'\u2069')+'</div>')
-      + '<div class="note">نقاط مئوية، والصفقة ٥٠$ — النقطة = ٠.٥٠$</div>'
+      + '<div class="note">نقاط مئوية، والصفقة '+ISO('50$')+' — النقطة = '+ISO('0.50$')+'</div>'
       + '</section>';
   }
 
