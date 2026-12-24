@@ -242,6 +242,9 @@ var MAX_ROWS = 5;
     if (!x) return -1;
     var g = x.grade, of = x.grade_of;
     if (g!=null && of) return Number(g)/Number(of);
+    var txt = (x.grade_text!=null ? String(x.grade_text) : '') + ' ' + (x.verdict!=null ? String(x.verdict) : '');
+    var m = txt.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+    if (m && Number(m[2]) > 0) return Number(m[1]) / Number(m[2]);
     if (g!=null && !isNaN(Number(g))) return Number(g)/10;
     return -1;
   }
