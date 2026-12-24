@@ -53,6 +53,7 @@
   .row.stack .r{margin-top:2px;font-size:13.5px;text-align:start}
   .row .r .dim{color:var(--dim);font-weight:500;font-size:11.5px}
   .row.col .l span.w2{color:var(--dimmer);font-size:11px}
+  .more{font-size:11px;color:var(--dimmer);padding-top:7px;border-top:1px solid var(--line);margin-top:2px}
   .wcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;margin-top:8px}
   .wcard .wh{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
   .wcard .wh b{font-size:15px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -236,14 +237,38 @@ var MAX_ROWS = 5;
         }) + '</section>';
   }
 
+  var TOP_N = 20;
+  function gradeRatio(x){
+    if (!x) return -1;
+    var g = x.grade, of = x.grade_of;
+    if (g!=null && of) return Number(g)/Number(of);
+    if (g!=null && !isNaN(Number(g))) return Number(g)/10;
+    return -1;
+  }
+  function topByGrade(list){
+    return list.map(function(x,i){ return {x:x, i:i, r:gradeRatio(x)}; })
+      .sort(function(a,b){
+        if (b.r !== a.r) return b.r - a.r;
+        return a.i - b.i;
+      })
+      .map(function(o){ return o.x; });
+  }
+  function moreLine(shown, total){
+    if (!total || total <= shown) return '';
+    return '<div class="more">بيعرض '+shown+' من '+total+'</div>';
+  }
+
   function storyBlock(d){
     if (!d.story) return '<section><h2>قصة</h2><div class="na">مش متاح</div></section>';
+    var sortedS = topByGrade(d.story);
+    var shownS = sortedS.slice(0, TOP_N);
     return '<section><h2>قصة <span class="hint">'+(d.story.length)+'</span></h2>'
-      + (d.story.length ? d.story.map(function(s){
+      + (shownS.length ? shownS.map(function(s){
           var v = String(s.verdict||'').trim();
           var chip = gradeChip(s);
           return '<div class="row col"><div class="l"><b>'+coinLink(s.sym, s)+'</b><span>'+esc(v)+'</span></div><div class="r">'+chip+'</div></div>';
         }).join('') : '<div class="na">لسه</div>')
+      + moreLine(shownS.length, sortedS.length)
       + '</section>';
   }
 
@@ -253,12 +278,14 @@ var MAX_ROWS = 5;
     if (Array.isArray(c)) list = c;
     else if (c && Array.isArray(c.coins)) list = c.coins;
     var body;
-    if (!list || !list.length) body = '<div class="na">لسه</div>';
-    else body = list.map(function(x){
+    var sortedC = list ? topByGrade(list) : [];
+    var shownC = sortedC.slice(0, TOP_N);
+    if (!shownC.length) body = '<div class="na">لسه</div>';
+    else body = shownC.map(function(x){
       var v = String(x.verdict||'').trim();
       var chip = gradeChip(x);
       return '<div class="row col"><div class="l"><b>'+coinLink(x.sym||x.coin, x)+'</b><span>'+esc(v)+'</span></div><div class="r">'+chip+'</div></div>';
-    }).join('');
+    }).join('') + moreLine(shownC.length, sortedC.length);
     return '<section><h2>مجتمع <span class="hint">'+(list?list.length:0)+'</span></h2>'+body+'</section>';
   }
 
