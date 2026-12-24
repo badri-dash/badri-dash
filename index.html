@@ -44,6 +44,7 @@
   .chip.mid{color:var(--warn);border-color:rgba(224,166,58,.35)}
   .na{color:var(--dimmer);font-size:12.5px}
   .note{font-size:10.5px;color:var(--dimmer);margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
+  .eq{font-size:11.5px;color:var(--dim);margin-top:5px}
   .row.col .l{flex-direction:column;align-items:flex-start;gap:0;flex:1 1 auto;min-width:0}
   .row.col .l b{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .row.col .l span{margin-top:1px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -103,6 +104,7 @@ var MAX_ROWS = 5;
   function usd(n){ var s = num(n); return s==null?null:s+'$'; }
   function pct(n){ var s = num(n,1); return s==null?null:s+'%'; }
   function pct2(n){ var v=num(n,2); return v==null?null:v+'%'; }
+  function pts(n){ var v=num(n,2); return v==null?null:v+' نقطة'; }
   function pctAbs(n){ return n==null||isNaN(n) ? null : (Math.round(n*10)/10)+'%'; }
   function cls(n){ return n>0?'pos':n<0?'neg':''; }
   function na(){ return '<span class="na">مش متاح</span>'; }
@@ -213,14 +215,16 @@ var MAX_ROWS = 5;
     function line(name, b){
       if (!b) return '';
       return '<div class="row stack"><div class="l"><b>'+name+'</b></div>'
-        + '<div class="r num"><span class="dim">حقيقي </span>'+esc(pct2(pick(b,'real_pct','real'))||'—')+'<span class="dim"> · سلم </span>'+esc(pct2(pick(b,'ladder_pct','ladder'))||'—')+'</div></div>';
+        + '<div class="r num"><span class="dim">حقيقي </span>'+esc(pts(pick(b,'real_pct','real'))||'—')+'<span class="dim"> · سلم </span>'+esc(pts(pick(b,'ladder_pct','ladder'))||'—')+'</div></div>';
     }
     var d1 = L.n80 ? pick(L.n80,'diff_pct','diff') : null;
+    var u1 = (d1==null||isNaN(d1)) ? null : (d1<0?-1:1)*Math.round(Math.abs(d1)/2*100+1e-9)/100;
     return '<section><h2>السلم مقابل الحقيقي <span class="hint">قياس بس</span></h2>'
       + line('٨٠ صف · مع التقدير', L.n80)
       + line('٧٩ صف · مقاس كامل', L.n79)
-      + '<div class="row"><div class="l"><b>الفرق التراكمي</b></div><div class="r '+cls(d1)+'"><span class="num">'+esc(pct2(d1)||'—')+'</span></div></div>'
-      + '<div class="note">نسب مئوية، مش دولارات — حجم الصفقة ٥٠ دولار</div>'
+      + '<div class="row"><div class="l"><b>الفرق التراكمي</b></div><div class="r '+cls(d1)+'"><span class="num">'+esc(pts(d1)||'—')+'</span></div></div>'
+      + (u1==null ? '' : '<div class="eq">بالدولار: '+esc(usd(u1))+'</div>')
+      + '<div class="note">نقاط مئوية، والصفقة ٥٠$ — النقطة = ٠.٥٠$</div>'
       + '</section>';
   }
 
