@@ -836,9 +836,10 @@ var MAX_ROWS = 5;
     var kolIn = kolObj ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : '—';
     var kolOut = kolObj ? (ints(kolObj.sells.wallets) + ' مؤثر · ' + cash(kolObj.sells.usd)) : '—';
     var kw = (kolObj && kolObj.window) ? kolObj.window : null;
+    function ar(v){ return String(v).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
     var kolPeriod = kw ? ((kw.covered_minutes != null && kw.covered_minutes < kw.requested_minutes - 2)
-                          ? ('فيد عام · غطّى ' + ints(kw.covered_minutes) + ' د من ' + ints(kw.requested_minutes))
-                          : ('فيد عام · آخر ' + ints(kw.requested_minutes) + ' د'))
+                          ? ('فيد عام · غطّى ' + ar(kw.covered_minutes) + ' دقايق من ' + ar(kw.requested_minutes))
+                          : ('فيد عام · آخر ' + ar(kw.requested_minutes) + ' دقايق'))
                        : 'فيد عام';
     var priceChg = (lastCandle && prevCandle && Number(prevCandle.c) > 0) ? ((Number(lastCandle.c)-Number(prevCandle.c))/Number(prevCandle.c)*100) : null;
     var liqChg = jst ? jst.liquidityChange : (meas ? meas.liq : null);
@@ -891,7 +892,7 @@ var MAX_ROWS = 5;
       + spark
       + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal)'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
       + '<div class="wl"><span>k: '+kNote+'</span>'
-      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · نافذة '+(kw&&kw.covered_minutes!=null?(ints(kw.covered_minutes)+' دقيقة مقيسة'):'—')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'—')):'')+'</span></div>'
+      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · نافذة '+(kw&&kw.covered_minutes!=null?('غطّى '+ar(kw.covered_minutes)+' دقايق مقيسة'):'—')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'—')):'')+'</span></div>'
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
       +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش (القراءات محفوظة في المتصفح، الريفريش مش بيصفّرها)</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
