@@ -718,18 +718,34 @@ var MAX_ROWS = 5;
     var stored = lsGet(CANDLE_LS);
     if (stored && stored.byFrame && (now - stored.at) < 300000) { CANDLE_CACHE = {at: stored.at, byFrame: stored.byFrame}; return Promise.resolve(stored.byFrame); }
     var old = (stored && stored.byFrame) ? stored : null;
-    var jobs = FRAMES.map(function(f){
+    function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+    function ohlcvOnce(f){
       return fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR + '/ohlcv/' + f.path, {cache:'no-store'})
-        .then(function(r){ if (!r.ok) throw new Error('gecko '+r.status); return r.json(); })
+        .then(function(r){ if (!r.ok) { var e = new Error('gecko '+r.status); e.status = r.status; throw e; } return r.json(); })
         .then(function(o){
           var l = (((o||{}).data||{}).attributes||{}).ohlcv_list || [];
           var cs = l.map(function(x){ return {t:x[0], o:x[1], h:x[2], l:x[3], c:x[4], v:x[5]}; })
                     .sort(function(a,b){ return a.t-b.t; });
           return closedOnly(cs, f.ms);
-        })
-        .catch(function(){ return null; });
+        });
+    }
+    // one retry after a short wait, a second after a longer one: a 429 must not leave the card on «—»
+    function ohlcvWithRetry(f){
+      return ohlcvOnce(f).catch(function(e){
+        var w1 = (e && e.status === 429) ? 2000 : 800;
+        return sleep(w1).then(function(){ return ohlcvOnce(f); }).catch(function(){
+          return sleep(w1 * 2).then(function(){ return ohlcvOnce(f); });
+        });
+      }).catch(function(){ return null; });
+    }
+    var res = [];
+    var chain = Promise.resolve();
+    FRAMES.forEach(function(f, i){
+      chain = chain.then(function(){
+        return ohlcvWithRetry(f).then(function(r){ res[i] = r; return sleep(300); });
+      });
     });
-    return Promise.all(jobs).then(function(res){
+    return chain.then(function(){
       var by = {};
       FRAMES.forEach(function(f,i){
         if (res[i] && res[i].length) by[f.k] = res[i];
@@ -819,6 +835,11 @@ var MAX_ROWS = 5;
     var kolObj = (aux && aux.kol && aux.kol.ok) ? aux.kol : null;
     var kolIn = kolObj ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : '—';
     var kolOut = kolObj ? (ints(kolObj.sells.wallets) + ' مؤثر · ' + cash(kolObj.sells.usd)) : '—';
+    var kw = (kolObj && kolObj.window) ? kolObj.window : null;
+    var kolPeriod = kw ? ((kw.covered_minutes != null && kw.covered_minutes < kw.requested_minutes - 2)
+                          ? ('فيد عام · غطّى ' + ints(kw.covered_minutes) + ' د من ' + ints(kw.requested_minutes))
+                          : ('فيد عام · آخر ' + ints(kw.requested_minutes) + ' د'))
+                       : 'فيد عام';
     var priceChg = (lastCandle && prevCandle && Number(prevCandle.c) > 0) ? ((Number(lastCandle.c)-Number(prevCandle.c))/Number(prevCandle.c)*100) : null;
     var liqChg = jst ? jst.liquidityChange : (meas ? meas.liq : null);
     var holdChg = jst ? jst.holderChange : (meas ? meas.holders : null);
@@ -841,8 +862,8 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
       + '<div class="wi"><span class="k">الـ k (JELLYT·SOL)</span><span class="v">'+kTxt+'</span></div>'
-      + '<div class="wi"><span class="k">مؤثرين دخلوا (فيد عام)</span><span class="v">'+kolIn+'</span></div>'
-      + '<div class="wi"><span class="k">مؤثرين خرجوا (فيد عام)</span><span class="v">'+kolOut+'</span></div>'
+      + '<div class="wi"><span class="k">مؤثرين دخلوا ('+kolPeriod+')</span><span class="v">'+kolIn+'</span></div>'
+      + '<div class="wi"><span class="k">مؤثرين خرجوا ('+kolPeriod+')</span><span class="v">'+kolOut+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap</span></div>';
     var spark = '';
@@ -870,7 +891,7 @@ var MAX_ROWS = 5;
       + spark
       + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal)'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
       + '<div class="wl"><span>k: '+kNote+'</span>'
-      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · آخر نشاط '+(cairoTime(kolObj.last_at)||'—')):'')+'</span></div>'
+      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · نافذة '+(kw&&kw.covered_minutes!=null?(ints(kw.covered_minutes)+' دقيقة مقيسة'):'—')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'—')):'')+'</span></div>'
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
       +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش (القراءات محفوظة في المتصفح، الريفريش مش بيصفّرها)</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
