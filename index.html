@@ -648,78 +648,24 @@ var MAX_ROWS = 5;
   function watchMsg(main, sub){
     return '<section><h2>المراقبة</h2><div class="na">'+esc(main)+(sub?'<span class="wsub">'+esc(sub)+'</span>':'')+'</div></section>';
   }
-  // JELLYT watch reads the public DexScreener pair endpoint directly from this page.
-  // CORS is open (access-control-allow-origin: *), 30s edge cache, so no Worker, no token, no extra host.
-  var DEX_PAIR = 'AgxsVbL9y1CEs68JF8N5aGUTauv9QtUXqGysChfHTsmv';
-  var DEX_MINT = 'FYgaJcuqXyL7RWdpgUHcxc2Lx74hDUyhuvEAAMv8pump';
-  var DEX_URL = 'https://api.dexscreener.com/latest/dex/pairs/solana/' + DEX_PAIR;
-  var DEX_KEY = 'jellyt.dex.last.v1';
-
-  function pct2(v){ return (v==null||isNaN(Number(v))) ? '—' : (Number(v)>0?'+':'') + Number(v).toFixed(2) + '%'; }
-  function fetchDexOnce(){
-    return fetch(DEX_URL, {cache:'no-store'}).then(function(r){
-      if (!r.ok) throw new Error('dex '+r.status);
-      return r.json();
-    }).then(function(j){
-      var p = (j.pairs||[])[0];
-      if (!p) throw new Error('no pair');
-      if ((p.baseToken||{}).address !== DEX_MINT) throw new Error('pair identity');
-      return { price:p.priceUsd, chg:p.priceChange||{}, liq:(p.liquidity||{}).usd, vol:(p.volume||{}),
-               txns:(p.txns||{}), mcap:p.marketCap, dex:p.dexId, at:new Date().toISOString() };
-    });
-  }
-  function fetchDex(){
-    return fetchDexOnce().catch(function(){
-      return new Promise(function(res){ setTimeout(res, 2000); }).then(fetchDexOnce);
-    });
-  }
-  function dexCard(d, stale){
-    var chg = d.chg||{}, tx5 = (d.txns||{}).m5||{}, vol = d.vol||{};
-    var chip = stale ? '<span class="chip warn">بيانات قديمة</span>' : '<span class="chip">قراءة مباشرة</span>';
-    var rows = ''
-      + '<div class="wi"><span class="k">تغير ٥د (متداول)</span><span class="v">'+pct2(chg.m5)+'</span></div>'
-      + '<div class="wi"><span class="k">تغير ساعة (متداول)</span><span class="v">'+pct2(chg.h1)+'</span></div>'
-      + '<div class="wi"><span class="k">تغير ٢٤س (متداول)</span><span class="v">'+pct2(chg.h24)+'</span></div>'
-      + '<div class="wi"><span class="k">السيولة والعمق (مقياس مزوّد واحد)</span><span class="v">'+money(d.liq)+'</span></div>'
-      + '<div class="wi"><span class="k">فوليوم ٥د</span><span class="v">'+money(vol.m5)+'</span></div>'
-      + '<div class="wi"><span class="k">صفقات ٥د</span><span class="v">'+(tx5.buys!=null?ints(tx5.buys)+' شراء':'—')+' · '+(tx5.sells!=null?ints(tx5.sells)+' بيع':'—')+'</span></div>'
-      + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+money(d.mcap)+'</span></div>'
-      + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap · JELLYT/SOL</span></div>';
-    var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الـ k · نمو المحافظ · مشتريات KOL · الصفقات الكبيرة · شموع مقفولة</span>';
-    return '<div class="wcard">'
-      + '<div class="wh"><b>'+coinLink('JELLYT (JellyTerminal)', {mint:DEX_MINT})+'</b>'+chip+'</div>'
-      + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):'—')+'</div>'
-      + '<div class="wgrid">'+rows+'</div>'
-      + '<div class="wev">'+ev+'</div>'
-      + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
-      +   '<span>نوافذ متحركة من المزوّد (٥د/ساعة/٢٤س)، مش شموع مقفولة</span></div>'
-      + '</div>';
-  }
   function loadWatch(){
     var slot = document.getElementById('watchslot');
     if (!slot) return;
-    function lastGood(){
-      try { return JSON.parse(localStorage.getItem(DEX_KEY) || 'null'); } catch(e){ return null; }
+    function fail2(tag, main, sub){
+      slot.innerHTML = watchMsg(main, sub);
+      slot.setAttribute('data-watch-err', tag);
     }
-    function draw(){
-      fetchDex().then(function(d){
-        try { localStorage.setItem(DEX_KEY, JSON.stringify(d)); } catch(e){}
-        slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · ٥ دقائق</span></h2>' + dexCard(d, false) + '</section>';
-        slot.removeAttribute('data-watch-err');
-      }).catch(function(){
-        var g = lastGood();
-        if (g) {
-          slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · ٥ دقائق</span></h2>' + dexCard(g, true) + '</section>';
-          slot.setAttribute('data-watch-err','stale');
-        } else {
-          slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · ٥ دقائق</span></h2>' + watchWaitingCard(null) + '</section>';
-          slot.setAttribute('data-watch-err','fetch');
-        }
-      });
-    }
-    draw();
-    setInterval(draw, 60000);
+    try {
+      fetchWatch().then(function(w){
+        if (!w) { fail2('no-data','مفيش بيانات من المراقبة دلوقتي','آخر محاولة '+cairoTime(new Date().toISOString())); return; }
+        var html;
+        try { html = watchBlock(w); } catch(e){ fail2('render','مش قادر أعرض بلوك المراقبة', String(e&&e.message||e)); return; }
+        if (html) { slot.innerHTML = html; slot.removeAttribute('data-watch-err'); }
+        else { fail2('empty','مفيش عملة في المراقبة دلوقتي', null); }
+      }).catch(function(e){ fail2('fetch','مفيش بيانات من المراقبة دلوقتي','آخر محاولة '+cairoTime(new Date().toISOString())); });
+    } catch(e){ fail2('sync','مش قادر أعرض بلوك المراقبة', String(e&&e.message||e)); }
   }
+
   function render(d){
     if (!d || d.ok === false) { fail(); return; }
     var at = parseAt(d.at) || parseAt(d.sheetUpdated) || parseAt(d.received_at);
