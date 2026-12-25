@@ -755,7 +755,11 @@ var MAX_ROWS = 5;
       .then(function(r){ if (!r.ok) throw new Error('jup '+r.status); return r.json(); })
       .then(function(a){ var t=(a||[])[0]||{}; return {holders:t.holderCount, s5:t.stats5m||null, s1:t.stats1h||null}; })
       .catch(function(){ return null; });
-    return Promise.all([j, fetchCandles()]).then(function(r){ return {jup:r[0], candles:r[1]}; });
+    var p = fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR, {cache:'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('gecko pool '+r.status); return r.json(); })
+      .then(function(o){ var a=((o||{}).data||{}).attributes||{}; return {tx:a.transactions||null, vol:a.volume_usd||null}; })
+      .catch(function(){ return null; });
+    return Promise.all([j, fetchCandles(), p]).then(function(r){ return {jup:r[0], candles:r[1], pool:r[2]}; });
   }
   function dexCard(d, stale, aux){
     // money()/cell() live inside jellytCard, so the dex card carries its own formatter.
@@ -769,6 +773,20 @@ var MAX_ROWS = 5;
     var dsKey = frame.k === '5m' ? 'm5' : (frame.k === '1h' ? 'h1' : null);
     var jst = (aux && aux.jup) ? ({'5m': aux.jup.s5, '1h': aux.jup.s1})[frame.k] || null : null;
     var meas = (!jst && frame.k === '15m') ? histDelta(15) : null;
+    // Gecko publishes counts and unique buyers per window (m5/m15/m30/h1/...), but volume only as a total.
+    var gk = frame.k === '5m' ? 'm5' : (frame.k === '15m' ? 'm15' : 'h1');
+    var gtx = (aux && aux.pool && aux.pool.tx) ? (aux.pool.tx[gk] || null) : null;
+    var jvol = jst ? (Number(jst.buyVolume)||0) + (Number(jst.sellVolume)||0) : null;
+    var vr = (jst && Number(jst.sellVolume) > 0) ? (Number(jst.buyVolume)/Number(jst.sellVolume)) : null;
+    var vrTxt = vr != null ? ('×' + vr.toFixed(2)) : 'غير متاح';
+    var buyShare = (jst && jvol > 0) ? (Number(jst.buyVolume)/jvol*100) : null;
+    var buyersTxt = gtx && gtx.buyers != null ? ints(gtx.buyers) : '—';
+    var holdersNow = (aux && aux.jup && aux.jup.holders != null) ? Number(aux.jup.holders) : null;
+    var winMin = frame.k === '5m' ? 5 : (frame.k === '15m' ? 15 : 60);
+    var rate = null, rateBasis = '';
+    if (jst && holdersNow != null && jst.holderChange != null) { rate = holdersNow * (Number(jst.holderChange)/100) / (winMin/60); rateBasis = '(متداول)'; }
+    else if (meas && meas.holdersAbs != null) { rate = meas.holdersAbs / (meas.min/60); rateBasis = '(مقيس، '+meas.min+' دقيقة)'; }
+    var rateTxt = rate != null ? ((rate>0?'+':'') + Math.round(rate) + ' حامل/ساعة') : '—';
     var priceChg = (lastCandle && prevCandle && Number(prevCandle.c) > 0) ? ((Number(lastCandle.c)-Number(prevCandle.c))/Number(prevCandle.c)*100) : null;
     var liqChg = jst ? jst.liquidityChange : (meas ? meas.liq : null);
     var holdChg = jst ? jst.holderChange : (meas ? meas.holders : null);
@@ -784,8 +802,11 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">تغيّر السيولة '+fl+' '+basis+'</span><span class="v">'+pct2(liqChg)+'</span></div>'
       + '<div class="wi"><span class="k">الحاملين</span><span class="v">'+(aux&&aux.jup&&aux.jup.holders!=null?ints(aux.jup.holders):'—')+'</span></div>'
       + '<div class="wi"><span class="k">تغيّر الحاملين '+fl+' '+basis+'</span><span class="v">'+pct2(holdChg)+holdAbs+'</span></div>'
+      + '<div class="wi"><span class="k">سرعة نمو الحاملين '+fl+' '+rateBasis+'</span><span class="v">'+rateTxt+'</span></div>'
+      + '<div class="wi"><span class="k">نسبة فوليوم الشراء/البيع '+fl+'</span><span class="v">'+vrTxt+(buyShare!=null?(' · شراء '+Math.round(buyShare)+'%'):'')+'</span></div>'
+      + '<div class="wi"><span class="k">مشترين فريدين '+fl+'</span><span class="v">'+buyersTxt+'</span></div>'
       + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
-      + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح')+'</span></div>'
+      + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap</span></div>';
