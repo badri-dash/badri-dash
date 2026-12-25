@@ -669,6 +669,7 @@ var MAX_ROWS = 5;
   // 5m is the default every time the page opens; a frame picked while the page is open stays for that visit.
   var ACTIVE_FRAME = '5m';
   var CANDLE_CACHE = {at:0, byFrame:{}};
+  var CANDLE_SRC = 'live';   // 'cache' when this render reused the stored copy instead of asking Gecko again
   var CANDLE_LS = 'jellyt.candles.v1';
   var POOL_LS = 'jellyt.pool.v1';
   function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
@@ -714,9 +715,9 @@ var MAX_ROWS = 5;
   }
   function fetchCandles(){
     var now = Date.now();
-    if (CANDLE_CACHE.at && (now - CANDLE_CACHE.at) < 300000) return Promise.resolve(CANDLE_CACHE.byFrame);
+    if (CANDLE_CACHE.at && (now - CANDLE_CACHE.at) < 300000) { CANDLE_SRC = 'cache'; return Promise.resolve(CANDLE_CACHE.byFrame); }
     var stored = lsGet(CANDLE_LS);
-    if (stored && stored.byFrame && (now - stored.at) < 300000) { CANDLE_CACHE = {at: stored.at, byFrame: stored.byFrame}; return Promise.resolve(stored.byFrame); }
+    if (stored && stored.byFrame && (now - stored.at) < 300000) { CANDLE_CACHE = {at: stored.at, byFrame: stored.byFrame}; CANDLE_SRC = 'cache'; return Promise.resolve(stored.byFrame); }
     var old = (stored && stored.byFrame) ? stored : null;
     function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
     function ohlcvOnce(f){
@@ -745,6 +746,7 @@ var MAX_ROWS = 5;
         return ohlcvWithRetry(f).then(function(r){ res[i] = r; return sleep(300); });
       });
     });
+    CANDLE_SRC = 'live';
     return chain.then(function(){
       var by = {};
       FRAMES.forEach(function(f,i){
@@ -890,9 +892,9 @@ var MAX_ROWS = 5;
           return '<button class="ftab'+(f.k===frame.k?' on':'')+(ok?'':' na')+'" data-frame="'+f.k+'">'+f.label+'</button>';
         }).join('') + '</div>'
       + spark
-      + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal)'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
+      + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal'+(CANDLE_SRC==='cache'?' · كاش ٥ د':'')+')'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
       + '<div class="wl"><span>k: '+kNote+'</span>'
-      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · نافذة '+(kw&&kw.covered_minutes!=null?('غطّى '+ar(kw.covered_minutes)+' دقايق مقيسة'):'—')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'—')):'')+'</span></div>'
+      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · غطّى '+(kw&&kw.covered_minutes!=null?(ar(kw.covered_minutes)+' دقايق من آخر '+ar(kw.requested_minutes)):'—')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'—')):'')+'</span></div>'
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
       +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش (القراءات محفوظة في المتصفح، الريفريش مش بيصفّرها)</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
