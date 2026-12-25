@@ -839,9 +839,10 @@ var MAX_ROWS = 5;
     var kolOut = kolObj ? (ints(kolObj.sells.wallets) + ' مؤثر · ' + cash(kolObj.sells.usd)) : '—';
     var kw = (kolObj && kolObj.window) ? kolObj.window : null;
     function ar(v){ return String(v).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
+    // keep the period short enough to stay on one line at 390px; the note under the card carries the full window
     var kolPeriod = kw ? ((kw.covered_minutes != null && kw.covered_minutes < kw.requested_minutes - 2)
-                          ? ('فيد عام · غطّى ' + ar(kw.covered_minutes) + ' دقايق من ' + ar(kw.requested_minutes))
-                          : ('فيد عام · آخر ' + ar(kw.requested_minutes) + ' دقايق'))
+                          ? ('غطّى ' + ar(kw.covered_minutes) + 'د')
+                          : (ar(kw.requested_minutes) + 'د'))
                        : 'فيد عام';
     var priceChg = (lastCandle && prevCandle && Number(prevCandle.c) > 0) ? ((Number(lastCandle.c)-Number(prevCandle.c))/Number(prevCandle.c)*100) : null;
     var liqChg = jst ? jst.liquidityChange : (meas ? meas.liq : null);
@@ -865,8 +866,8 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
       + '<div class="wi"><span class="k">الـ k (JELLYT·SOL)</span><span class="v">'+kTxt+'</span></div>'
-      + '<div class="wi"><span class="k">مؤثرين دخلوا ('+kolPeriod+')</span><span class="v">'+kolIn+'</span></div>'
-      + '<div class="wi"><span class="k">مؤثرين خرجوا ('+kolPeriod+')</span><span class="v">'+kolOut+'</span></div>'
+      + '<div class="wi"><span class="k">مؤثرين دخلوا '+kolPeriod+'</span><span class="v">'+kolIn+'</span></div>'
+      + '<div class="wi"><span class="k">مؤثرين خرجوا '+kolPeriod+'</span><span class="v">'+kolOut+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap</span></div>';
     var spark = '';
