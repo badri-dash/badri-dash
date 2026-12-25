@@ -674,16 +674,18 @@ var MAX_ROWS = 5;
     });
   }
   function dexCard(d, stale){
+    // money()/cell() live inside jellytCard, so the dex card carries its own formatter.
+    function cash(v){ var t=(v==null||v===''||isNaN(Number(v)))?null:Number(v); return t==null?'—':(Math.round(t).toLocaleString('en-US')+'$'); }
     var chg = d.chg||{}, tx5 = (d.txns||{}).m5||{}, vol = d.vol||{};
     var chip = stale ? '<span class="chip warn">بيانات قديمة</span>' : '<span class="chip">قراءة مباشرة</span>';
     var rows = ''
       + '<div class="wi"><span class="k">تغير ٥د (متداول)</span><span class="v">'+pct2(chg.m5)+'</span></div>'
       + '<div class="wi"><span class="k">تغير ساعة (متداول)</span><span class="v">'+pct2(chg.h1)+'</span></div>'
       + '<div class="wi"><span class="k">تغير ٢٤س (متداول)</span><span class="v">'+pct2(chg.h24)+'</span></div>'
-      + '<div class="wi"><span class="k">السيولة والعمق (مقياس مزوّد واحد)</span><span class="v">'+money(d.liq)+'</span></div>'
-      + '<div class="wi"><span class="k">فوليوم ٥د</span><span class="v">'+money(vol.m5)+'</span></div>'
+      + '<div class="wi"><span class="k">السيولة والعمق (مقياس مزوّد واحد)</span><span class="v">'+cash(d.liq)+'</span></div>'
+      + '<div class="wi"><span class="k">فوليوم ٥د</span><span class="v">'+cash(vol.m5)+'</span></div>'
       + '<div class="wi"><span class="k">صفقات ٥د</span><span class="v">'+(tx5.buys!=null?ints(tx5.buys)+' شراء':'—')+' · '+(tx5.sells!=null?ints(tx5.sells)+' بيع':'—')+'</span></div>'
-      + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+money(d.mcap)+'</span></div>'
+      + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap · JELLYT/SOL</span></div>';
     var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الـ k · نمو المحافظ · مشتريات KOL · الصفقات الكبيرة · شموع مقفولة</span>';
     return '<div class="wcard">'
