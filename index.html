@@ -723,7 +723,7 @@ var MAX_ROWS = 5;
         return '<i class="'+(up?'':'dn')+'" style="height:'+hgt+'px"></i>';
       }).join('') + '</div>';
     }
-    var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الـ k · نمو المحافظ · مشتريات KOL · الصفقات الكبيرة · شموع مقفولة</span>';
+    var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الـ k · مشتريات KOL · الصفقات الكبيرة</span>';
     return '<div class="wcard">'
       + '<div class="wh"><b>'+coinLink('JELLYT (JellyTerminal)', {mint:DEX_MINT})+'</b>'+chip+'</div>'
       + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):'—')+'</div>'
