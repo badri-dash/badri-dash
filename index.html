@@ -895,7 +895,7 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
       + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
-      + '<div class="wi"><span class="k">الـ k (JELLYT·SOL)</span><span class="v">'+kTxt+'</span></div>'
+      + '<div class="wi"><span class="k">الـ k ('+esc(COIN.sym)+'·SOL)</span><span class="v">'+kTxt+'</span></div>'
       + '<div class="wi"><span class="k">مؤثرين دخلوا · '+kolPeriod+'</span><span class="v">'+kolIn+'</span></div>'
       + '<div class="wi"><span class="k">مؤثرين خرجوا · '+kolPeriod+'</span><span class="v">'+kolOut+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
@@ -914,7 +914,7 @@ var MAX_ROWS = 5;
     }
     var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الصفقات الكبيرة</span>';
     return '<div class="wcard">'
-      + '<div class="wh"><b>'+coinLink(COIN.sym + ' (' + COIN.name + ')', {mint:DEX_MINT})+'</b>'+chip+'</div>'
+      + '<div class="wh"><b>'+coinLink(COIN.name && COIN.name !== COIN.sym ? (COIN.sym + ' (' + COIN.name + ')') : COIN.sym, {mint:DEX_MINT})+'</b>'+chip+'</div>'
       + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):'—')+'</div>'
       + '<div class="wgrid">'+rows+'</div>'
       + '<div class="wev">'+ev+'</div>'
