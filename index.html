@@ -434,7 +434,7 @@ var MAX_ROWS = 5;
   function statusOk(st){ return String(st||'').toLowerCase()==='complete'; }
 
   function watchWaitingCard(w){
-    var hint = (w && w.at) ? ('آخر ملف من المحرك: '+(cairoTime(w.at)||'—')) : ('آخر محاولة: '+(cairoTime(new Date().toISOString())||'—'));
+    var hint = (w && w.at) ? ('آخر تحديث في الملف: '+(cairoTime(w.at)||'—')) : ('آخر محاولة: '+(cairoTime(new Date().toISOString())||'—'));
     return '<div class="wcard">'
       + '<div class="wh"><b>'+coinLink('JELLYT (JellyTerminal)', {mint:'FYgaJcuqXyL7RWdpgUHcxc2Lx74hDUyhuvEAAMv8pump'})+'</b>'
       +   '<span class="chip">مستني بيانات</span></div>'
@@ -450,7 +450,7 @@ var MAX_ROWS = 5;
       +   '<div class="wi"><span class="k">الحاملين</span><span class="v">—</span></div>'
       + '</div>'
       + '<div class="wev"><span class="ev warn">البيانات الناقصة</span></div>'
-      + '<div class="wl"><span>مستني بيانات JELLYT من المحرك · '+esc(hint)+'</span></div>'
+      + '<div class="wl"><span>مستني بيانات JELLYT · '+esc(hint)+'</span></div>'
       + '</div>';
   }
 
@@ -495,7 +495,8 @@ var MAX_ROWS = 5;
       var pools = pick(cov,'pools','pool');
       var from = pick(cov,'from','start','since');
       var n = pick(cov,'trades','n','count');
-      var den = pick(cov,'denominator','total_trades','trades_total');
+      var volRatio = pick(cov,'volume_ratio_pct','capture_volume_pct','captured_volume_pct');
+      var gaps = pick(cov,'gaps','gap_count','missing');
       var bits = [];
       if (pools!=null){
         var ptxt = Array.isArray(pools) ? (pools.length===1 ? String(pools[0]).slice(0,8) : pools.length+' بول') : String(pools);
@@ -503,7 +504,14 @@ var MAX_ROWS = 5;
       }
       if (from!=null) bits.push('من '+(cairoTime(from)||'—'));
       if (n!=null && !isNaN(Number(n))) bits.push(ints(n)+' صفقة');
-      if (den!=null && !isNaN(Number(den)) && Number(den)>0 && n!=null && !isNaN(Number(n))) bits.push('تغطية '+Math.round(Number(n)/Number(den)*100)+'%');
+      if (volRatio!=null && !isNaN(Number(volRatio))) bits.push('الحجم المقاس '+Number(volRatio).toFixed(0)+'%');
+      if (Array.isArray(gaps) && gaps.length){
+        var g0 = gaps[0];
+        var gtxt = (g0 && typeof g0==='object') ? ((cairoTime(pick(g0,'from','start'))||'?')+'–'+(cairoTime(pick(g0,'to','end'))||'?')) : null;
+        bits.push('فجوات '+gaps.length+(gtxt?' (أولها '+gtxt+')':''));
+      } else if (gaps!=null && !isNaN(Number(gaps)) && Number(gaps)>0){
+        bits.push('فجوات '+Number(gaps));
+      }
       if (bits.length) covTxt = bits.join(' · ');
     } else if (typeof cov === 'number'){
       covTxt = 'الصفقات المقاسة: '+ints(cov);
@@ -538,7 +546,7 @@ var MAX_ROWS = 5;
           ev.push('<span class="ev">مفيش '+(side==='buy'?'شراء':'بيع')+' كبير</span>');
         }
       });
-      if (thr!=null) ev.push('<span class="ev">حد '+esc(String(thr))+'× متوسط الساعة السابقة</span>');
+      if (thr!=null) ev.push('<span class="ev">'+esc(String(thr))+'× وسيط حجم صفقات نفس الاتجاه في الساعة السابقة</span>');
     } else {
       ev.push('<span class="ev warn">البيانات الناقصة: صفقات كبيرة</span>');
     }
