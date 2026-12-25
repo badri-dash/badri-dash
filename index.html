@@ -767,18 +767,19 @@ var MAX_ROWS = 5;
     var holdChg = jst ? jst.holderChange : (meas ? meas.holders : null);
     var volVal = dsKey ? (d.vol||{})[dsKey] : null;
     var txVal = dsKey ? ((d.txns||{})[dsKey]||null) : null;
-    var basis = jst ? '(متداول '+frame.label+')' : (meas ? '(مقيس، آخر '+meas.min+' دقيقة)' : '('+frame.label+')');
+    var fl = frame.k === '5m' ? '٥د' : (frame.k === '15m' ? '١٥د' : 'ساعة');
+    var basis = jst ? '(متداول)' : (meas ? '(مقيس، '+meas.min+' دقيقة)' : '');
     var holdAbs = (meas && meas.holdersAbs!=null) ? (' ('+(meas.holdersAbs>0?'+':'')+ints(meas.holdersAbs)+')') : '';
     var chip = stale ? '<span class="chip warn">بيانات قديمة</span>' : '<span class="chip">قراءة مباشرة</span>';
     var rows = ''
-      + '<div class="wi"><span class="k">تغيّر السعر '+frame.label+' (شمعة مقفولة)</span><span class="v">'+pct2(priceChg)+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر السعر '+fl+' (مقفولة)</span><span class="v">'+pct2(priceChg)+'</span></div>'
       + '<div class="wi"><span class="k">السيولة والعمق (مقياس مزوّد واحد)</span><span class="v">'+cash(d.liq)+'</span></div>'
-      + '<div class="wi"><span class="k">تغيّر السيولة والعمق '+frame.label+' '+basis+'</span><span class="v">'+pct2(liqChg)+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر السيولة '+fl+' '+basis+'</span><span class="v">'+pct2(liqChg)+'</span></div>'
       + '<div class="wi"><span class="k">الحاملين</span><span class="v">'+(aux&&aux.jup&&aux.jup.holders!=null?ints(aux.jup.holders):'—')+'</span></div>'
-      + '<div class="wi"><span class="k">تغيّر الحاملين '+frame.label+' '+basis+'</span><span class="v">'+pct2(holdChg)+holdAbs+'</span></div>'
-      + '<div class="wi"><span class="k">فوليوم '+frame.label+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
-      + '<div class="wi"><span class="k">صفقات '+frame.label+'</span><span class="v">'+(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح')+'</span></div>'
-      + '<div class="wi"><span class="k">آخر شمعة '+frame.label+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر الحاملين '+fl+' '+basis+'</span><span class="v">'+pct2(holdChg)+holdAbs+'</span></div>'
+      + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
+      + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح')+'</span></div>'
+      + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap</span></div>';
     var spark = '';
