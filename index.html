@@ -673,9 +673,28 @@ var MAX_ROWS = 5;
       return new Promise(function(res){ setTimeout(res, 2000); }).then(fetchDexOnce);
     });
   }
-  function dexCard(d, stale){
+  // Secondary sources, all verified reachable from this origin in a real browser:
+  //   Jupiter tokens v2 -> holder count + rolling 5m holder/liquidity change
+  //   GeckoTerminal OHLCV -> closed 5-minute candles
+  function fetchAux(){
+    var j = fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + DEX_MINT, {cache:'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('jup '+r.status); return r.json(); })
+      .then(function(a){ var t=(a||[])[0]||{}; return {holders:t.holderCount, s5:t.stats5m||null, s1:t.stats1h||null}; })
+      .catch(function(){ return null; });
+    var c = fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR + '/ohlcv/minute?aggregate=5&limit=13', {cache:'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('gecko '+r.status); return r.json(); })
+      .then(function(o){ var l=(((o||{}).data||{}).attributes||{}).ohlcv_list||[];
+        return l.map(function(x){ return {t:x[0], o:x[1], h:x[2], l:x[3], c:x[4], v:x[5]}; })
+                .sort(function(a,b){ return a.t-b.t; }); })
+      .catch(function(){ return null; });
+    return Promise.all([j,c]).then(function(r){ return {jup:r[0], candles:r[1]}; });
+  }
+  function dexCard(d, stale, aux){
     // money()/cell() live inside jellytCard, so the dex card carries its own formatter.
     function cash(v){ var t=(v==null||v===''||isNaN(Number(v)))?null:Number(v); return t==null?'—':(Math.round(t).toLocaleString('en-US')+'$'); }
+    var candles = (aux && aux.candles) || [];
+    var lastCandle = candles.length ? candles[candles.length-1] : null;
+    var prevCandle = candles.length > 1 ? candles[candles.length-2] : null;
     var chg = d.chg||{}, tx5 = (d.txns||{}).m5||{}, vol = d.vol||{};
     var chip = stale ? '<span class="chip warn">بيانات قديمة</span>' : '<span class="chip">قراءة مباشرة</span>';
     var rows = ''
@@ -683,6 +702,11 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">تغير ساعة (متداول)</span><span class="v">'+pct2(chg.h1)+'</span></div>'
       + '<div class="wi"><span class="k">تغير ٢٤س (متداول)</span><span class="v">'+pct2(chg.h24)+'</span></div>'
       + '<div class="wi"><span class="k">السيولة والعمق (مقياس مزوّد واحد)</span><span class="v">'+cash(d.liq)+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر السيولة والعمق ٥د (متداول)</span><span class="v">'+(aux&&aux.jup&&aux.jup.s5?pct2(aux.jup.s5.liquidityChange):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">الحاملين</span><span class="v">'+(aux&&aux.jup&&aux.jup.holders!=null?ints(aux.jup.holders):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر الحاملين ٥د (متداول)</span><span class="v">'+(aux&&aux.jup&&aux.jup.s5?pct2(aux.jup.s5.holderChange):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">آخر شمعة ٥د مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر الشمعة المقفولة</span><span class="v">'+(lastCandle&&prevCandle?pct2((lastCandle.c-prevCandle.c)/prevCandle.c*100):'—')+'</span></div>'
       + '<div class="wi"><span class="k">فوليوم ٥د</span><span class="v">'+cash(vol.m5)+'</span></div>'
       + '<div class="wi"><span class="k">صفقات ٥د</span><span class="v">'+(tx5.buys!=null?ints(tx5.buys)+' شراء':'—')+' · '+(tx5.sells!=null?ints(tx5.sells)+' بيع':'—')+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
@@ -694,7 +718,7 @@ var MAX_ROWS = 5;
       + '<div class="wgrid">'+rows+'</div>'
       + '<div class="wev">'+ev+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
-      +   '<span>نوافذ متحركة من المزوّد (٥د/ساعة/٢٤س)، مش شموع مقفولة · JELLYT/SOL على PumpSwap</span></div>'
+      +   '<span>نوافذ متحركة من المزوّد (٥د/ساعة/٢٤س) · شموع مقفولة: '+candles.length+' · JELLYT/SOL على PumpSwap</span></div>'
       + '</div>';
   }
   function loadWatch(){
@@ -704,17 +728,18 @@ var MAX_ROWS = 5;
       try { return JSON.parse(localStorage.getItem(DEX_KEY) || 'null'); } catch(e){ return null; }
     }
     function draw(){
-      fetchDex().then(function(d){
+      Promise.all([fetchDex(), fetchAux()]).then(function(r){
+        var d = r[0], aux = r[1];
         try { localStorage.setItem(DEX_KEY, JSON.stringify(d)); } catch(e){}
         var html;
-        try { html = dexCard(d, false); }
+        try { html = dexCard(d, false, aux); }
         catch(err) { slot.innerHTML = '<section><h2>المراقبة</h2><div class="na">خطأ عرض: '+String(err&&err.message||err)+'</div></section>'; return; }
         slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · ٥ دقائق</span></h2>' + html + '</section>';
         slot.removeAttribute('data-watch-err');
       }).catch(function(){
         var g = lastGood();
         if (g) {
-          slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · ٥ دقائق</span></h2>' + dexCard(g, true) + '</section>';
+          slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · ٥ دقائق</span></h2>' + dexCard(g, true, null) + '</section>';
           slot.setAttribute('data-watch-err','stale');
         } else {
           slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · ٥ دقائق</span></h2>' + watchWaitingCard(null) + '</section>';
