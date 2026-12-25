@@ -666,9 +666,36 @@ var MAX_ROWS = 5;
     {k:'15m', label:'١٥ دقيقة', path:'minute?aggregate=15&limit=13', ms:900000},
     {k:'1h',  label:'ساعة',     path:'hour?aggregate=1&limit=13',    ms:3600000}
   ];
+  // 5m is the default every time the page opens; a frame picked while the page is open stays for that visit.
   var ACTIVE_FRAME = '5m';
-  try { var f0 = localStorage.getItem(FRAME_KEY); if (f0) ACTIVE_FRAME = f0; } catch(e){}
   var CANDLE_CACHE = {at:0, byFrame:{}};
+  var HIST_KEY = 'jellyt.hist.v1';
+  // One reading a minute while the page is open. Only used for the frames a provider does not publish
+  // (15m liquidity and holder change); every value taken from here is labelled «مقيس» with its real span.
+  function histLoad(){ try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch(e){ return []; } }
+  function histPush(d, aux){
+    try {
+      var h = histLoad(), now = Date.now();
+      var row = {at:now, liq:(d && d.liq!=null?Number(d.liq):null), holders:(aux && aux.jup && aux.jup.holders!=null?Number(aux.jup.holders):null)};
+      var last = h.length ? h[h.length-1] : null;
+      if (last && (now - last.at) < 45000) h[h.length-1] = row; else h.push(row);
+      h = h.filter(function(x){ return (now - x.at) <= 6*3600*1000; });
+      localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-400)));
+    } catch(e){}
+  }
+  function histDelta(minutes){
+    var h = histLoad();
+    if (h.length < 2) return null;
+    var now = Date.now(), target = now - minutes*60000, best = null;
+    for (var i=0;i<h.length;i++){ if (best===null || Math.abs(h[i].at-target) < Math.abs(best.at-target)) best = h[i]; }
+    if (!best) return null;
+    var ageMin = (now - best.at)/60000;
+    if (ageMin < minutes - 1 || ageMin > minutes*1.7) return null;
+    var last = h[h.length-1];
+    var pc = function(a,b){ return (a!=null && b!=null && Number(b)>0) ? (Number(a)-Number(b))/Number(b)*100 : null; };
+    return {min: Math.round(ageMin), liq: pc(last.liq, best.liq), holders: pc(last.holders, best.holders),
+            holdersAbs: (last.holders!=null && best.holders!=null) ? (Number(last.holders)-Number(best.holders)) : null};
+  }
   var LAST = {d:null, aux:null, stale:false};
   function closedOnly(list, ms){
     var nowSec = Date.now()/1000;
@@ -731,20 +758,27 @@ var MAX_ROWS = 5;
     var candles = by[frame.k] || [];
     var lastCandle = candles.length ? candles[candles.length-1] : null;
     var prevCandle = candles.length > 1 ? candles[candles.length-2] : null;
-    var chg = d.chg||{}, tx5 = (d.txns||{}).m5||{}, vol = d.vol||{};
+    var chg = d.chg||{};
+    var dsKey = frame.k === '5m' ? 'm5' : (frame.k === '1h' ? 'h1' : null);
+    var jst = (aux && aux.jup) ? ({'5m': aux.jup.s5, '1h': aux.jup.s1})[frame.k] || null : null;
+    var meas = (!jst && frame.k === '15m') ? histDelta(15) : null;
+    var priceChg = (lastCandle && prevCandle && Number(prevCandle.c) > 0) ? ((Number(lastCandle.c)-Number(prevCandle.c))/Number(prevCandle.c)*100) : null;
+    var liqChg = jst ? jst.liquidityChange : (meas ? meas.liq : null);
+    var holdChg = jst ? jst.holderChange : (meas ? meas.holders : null);
+    var volVal = dsKey ? (d.vol||{})[dsKey] : null;
+    var txVal = dsKey ? ((d.txns||{})[dsKey]||null) : null;
+    var basis = jst ? '(متداول '+frame.label+')' : (meas ? '(مقيس، آخر '+meas.min+' دقيقة)' : '('+frame.label+')');
+    var holdAbs = (meas && meas.holdersAbs!=null) ? (' ('+(meas.holdersAbs>0?'+':'')+ints(meas.holdersAbs)+')') : '';
     var chip = stale ? '<span class="chip warn">بيانات قديمة</span>' : '<span class="chip">قراءة مباشرة</span>';
     var rows = ''
-      + '<div class="wi"><span class="k">تغير ٥د (متداول)</span><span class="v">'+pct2(chg.m5)+'</span></div>'
-      + '<div class="wi"><span class="k">تغير ساعة (متداول)</span><span class="v">'+pct2(chg.h1)+'</span></div>'
-      + '<div class="wi"><span class="k">تغير ٢٤س (متداول)</span><span class="v">'+pct2(chg.h24)+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر السعر '+frame.label+' (شمعة مقفولة)</span><span class="v">'+pct2(priceChg)+'</span></div>'
       + '<div class="wi"><span class="k">السيولة والعمق (مقياس مزوّد واحد)</span><span class="v">'+cash(d.liq)+'</span></div>'
-      + '<div class="wi"><span class="k">تغيّر السيولة والعمق ٥د (متداول)</span><span class="v">'+(aux&&aux.jup&&aux.jup.s5?pct2(aux.jup.s5.liquidityChange):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر السيولة والعمق '+frame.label+' '+basis+'</span><span class="v">'+pct2(liqChg)+'</span></div>'
       + '<div class="wi"><span class="k">الحاملين</span><span class="v">'+(aux&&aux.jup&&aux.jup.holders!=null?ints(aux.jup.holders):'—')+'</span></div>'
-      + '<div class="wi"><span class="k">تغيّر الحاملين ٥د (متداول)</span><span class="v">'+(aux&&aux.jup&&aux.jup.s5?pct2(aux.jup.s5.holderChange):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر الحاملين '+frame.label+' '+basis+'</span><span class="v">'+pct2(holdChg)+holdAbs+'</span></div>'
+      + '<div class="wi"><span class="k">فوليوم '+frame.label+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
+      + '<div class="wi"><span class="k">صفقات '+frame.label+'</span><span class="v">'+(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح')+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+frame.label+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
-      + '<div class="wi"><span class="k">تغيّر شمعة '+frame.label+' مقفولة</span><span class="v">'+(lastCandle&&prevCandle?pct2((lastCandle.c-prevCandle.c)/prevCandle.c*100):'—')+'</span></div>'
-      + '<div class="wi"><span class="k">فوليوم ٥د</span><span class="v">'+cash(vol.m5)+'</span></div>'
-      + '<div class="wi"><span class="k">صفقات ٥د</span><span class="v">'+(tx5.buys!=null?ints(tx5.buys)+' شراء':'—')+' · '+(tx5.sells!=null?ints(tx5.sells)+' بيع':'—')+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap</span></div>';
     var spark = '';
@@ -771,6 +805,8 @@ var MAX_ROWS = 5;
         }).join('') + '</div>'
       + spark
       + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal)'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
+      + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
+      +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
       +   '<span>نوافذ متحركة من المزوّد (٥د/ساعة/٢٤س) · شموع مقفولة: '+FRAMES.map(function(f){ return f.label+' '+(by[f.k]?by[f.k].length:0); }).join(' · ')+' · JELLYT/SOL على PumpSwap</span></div>'
       + '</div>';
@@ -793,6 +829,7 @@ var MAX_ROWS = 5;
       Promise.all([fetchDex(), fetchAux()]).then(function(r){
         var d = r[0], aux = r[1];
         try { localStorage.setItem(DEX_KEY, JSON.stringify(d)); } catch(e){}
+        histPush(d, aux);
         LAST = {d:d, aux:aux, stale:false};
         paint();
       }).catch(function(){
