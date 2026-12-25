@@ -42,7 +42,9 @@
   .chip{font-size:10.5px;border:1px solid var(--line);border-radius:99px;padding:1px 7px;color:var(--dim);white-space:nowrap}
   .chip.ok{color:var(--pos);border-color:rgba(49,196,106,.35)}
   .chip.mid{color:var(--warn);border-color:rgba(224,166,58,.35)}
+  .chip.neg{color:var(--neg);border-color:rgba(224,58,58,.35)}
   .na{color:var(--dimmer);font-size:12.5px}
+  .na .wsub{display:block;font-size:10.5px;color:var(--dimmer);margin-top:4px}
   .note{font-size:10.5px;color:var(--dimmer);margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
   .eq{font-size:11.5px;color:var(--dim);margin-top:5px}
   .row.col .l{flex-direction:column;align-items:flex-start;gap:0;flex:1 1 auto;min-width:0}
@@ -65,6 +67,21 @@
   .wcard .wi .v{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wcard .wl{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim)}
   .wcard .whit{color:var(--neg);font-weight:600}
+  .wcard .wstale{color:var(--warn);font-weight:600}
+  .wcard .wchg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:11.5px;color:var(--dim)}
+  .wcard .wchg b{font-weight:700}
+  .wcard .wavg{margin-top:11px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+  .wcard .wavg .k{font-size:10.5px;color:var(--dim)}
+  .wcard .wavg .v{font-size:18px;font-weight:800;margin-top:2px}
+  .wcard .wavg .sub{font-size:10.5px;color:var(--dimmer);margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
+  .wcard .wavg .cov{font-size:10.5px;color:var(--dim);margin-top:3px}
+  .wcard .wev{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .wcard .ev{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--dim)}
+  .wcard .ev.on{color:var(--pos);border-color:rgba(49,196,106,.35);font-weight:600}
+  .wcard .ev.big{color:var(--warn);border-color:rgba(224,166,58,.35);font-weight:600}
+  .wcard .wspark{display:flex;align-items:flex-end;gap:3px;height:32px;margin-top:11px}
+  .wcard .wspark i{flex:1;border-radius:2px;background:var(--pos);min-height:2px;display:block}
+  .wcard .wspark i.dn{background:var(--neg)}
   .num{direction:ltr;unicode-bidi:isolate;display:inline-block}
   details{margin-top:2px}
   summary{list-style:none;cursor:pointer;font-size:11.5px;color:var(--dim);padding:6px 0 2px}
@@ -379,6 +396,158 @@ var MAX_ROWS = 5;
     var n = Math.round(Number(v));
     return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
+  var WATCH5_KEYS = ['chg_5m','depth_change_5m_pct','k_change_5m_pct','liq_change_5m_pct','holders_change_5m','price_vs_avg_pct','avg_buy_price','kol_buys','big_trades','candles'];
+  function has5m(x){ return !!x && WATCH5_KEYS.some(function(k){ return x[k]!=null; }); }
+  function covLine(c){
+    if (c==null) return 'المدى والتغطية: مش معروفين';
+    if (typeof c === 'number' && isFinite(c)) return 'تغطية التبديلات '+c.toFixed(0)+'%';
+    if (typeof c === 'object'){
+      var from = pick(c,'from','start','from_at','since');
+      var to = pick(c,'to','end','to_at','until');
+      var n = pick(c,'trades','n','count');
+      var pctC = pick(c,'covered_pct','coverage_pct','pct','covered');
+      var bits = [];
+      if (from!=null || to!=null){
+        var f = from!=null ? (cairoTime(from)||'') : '';
+        var t2 = to!=null ? (cairoTime(to)||'') : '';
+        if (f||t2) bits.push('المدى '+(f||'؟')+'–'+(t2||'؟'));
+      }
+      if (n!=null && !isNaN(Number(n))) bits.push(ints(n)+' صفقة');
+      if (pctC!=null && !isNaN(Number(pctC))) bits.push('تغطية '+Number(pctC).toFixed(0)+'%');
+      if (!bits.length) return 'المدى والتغطية: مش معروفين';
+      return bits.join(' · ');
+    }
+    return 'المدى والتغطية: مش معروفين';
+  }
+  function watchCandleCard(x, w){
+    var quote = (x.quote && String(x.quote).trim()) ? String(x.quote).trim() : null;
+    var price = pick(x,'price','px','price_usd','last');
+    var c5  = pick(x,'chg_5m','change_5m','pct_5m','chg5m','pct5m');
+    var c1  = pick(x,'chg_1h','change_1h','pct_1h','h1','chg1h','pct1h');
+    var c24 = pick(x,'chg_24h','change_24h','pct_24h','h24','chg24h','pct24h');
+    var depth = pick(x,'depth_usd','depth','depthUsd');
+    var d5 = pick(x,'depth_change_5m_pct','depth_change_5m','chg_depth_5m','depth_change_pct');
+    var kk = pick(x,'k','invariant');
+    var k5 = pick(x,'k_change_5m_pct','k_change_5m','chg_k_5m','k_change_pct');
+    var liq = pick(x,'liq_usd','liquidity_usd','liq','liquidity');
+    var l5 = pick(x,'liq_change_5m_pct','liq_change_5m','chg_liq_5m');
+    var hold = pick(x,'holders','holders_count');
+    var h5 = pick(x,'holders_change_5m','holders_delta_5m','holders_growth_5m');
+    var h5p = pick(x,'holders_change_5m_pct','holders_growth_5m_pct');
+    var avgB = pick(x,'avg_buy_price','avg_buy');
+    var avgS = pick(x,'avg_sell_price','avg_sell');
+    var cov = pick(x,'avg_coverage','coverage','avg_cov','price_avg_coverage');
+    var vsAvg = pick(x,'price_vs_avg_pct','vs_avg_pct','price_vs_avg');
+    var kol = pick(x,'kol_buys','kol','influencers','kol_entries');
+    var big = pick(x,'big_trades','big_trade','large_trades');
+    var candles = pick(x,'candles','candles_5m','bars');
+    var at = pick(x,'at','updated','ts');
+
+    function money(v){ var t = num(v,'money'); return t==null?'—':t; }
+    function usdTxt(v){ var t = num(v,'money'); return t==null?'—':t+'$'; }
+    function pv(v){ if (v==null || v==='' || isNaN(Number(v))) return {t:'—', cls:''}; return {t:pct(v), cls:Number(v)>=0?'pos':'neg'}; }
+    function cell(label, val, cls){ return '<div class="wi"><span class="k">'+label+'</span><span class="v'+(cls?' '+cls:'')+'">'+val+'</span></div>'; }
+
+    // signed gap vs the coin's average buy/sell price
+    var avgMid = null;
+    if (avgB!=null && avgS!=null && !isNaN(Number(avgB)) && !isNaN(Number(avgS))) avgMid = (Number(avgB)+Number(avgS))/2;
+    if (vsAvg==null && avgMid!=null && price!=null && !isNaN(Number(price)) && avgMid>0) vsAvg = (Number(price)-avgMid)/avgMid*100;
+    var vsPv = pv(vsAvg);
+
+    // events inside the candle
+    var kolN = 0, kolAt = null;
+    if (Array.isArray(kol)){ kolN = kol.length; if (kolN) kolAt = pick(kol[kolN-1],'at','ts','time'); }
+    else if (kol!=null && kol!=='' && !isNaN(Number(kol))) kolN = Number(kol);
+    var bigN = 0, bigUsd = null, bigMult = null, bigAt = null;
+    if (Array.isArray(big)){
+      bigN = big.length;
+      if (bigN){ var lastBig = big[bigN-1]; bigUsd = pick(lastBig,'usd','usd_size','amount'); bigMult = pick(lastBig,'mult','x','times','vs_avg'); bigAt = pick(lastBig,'at','ts','time'); }
+    } else if (big && typeof big === 'object'){
+      bigN = 1; bigUsd = pick(big,'usd','usd_size','amount'); bigMult = pick(big,'mult','x','times','vs_avg'); bigAt = pick(big,'at','ts','time');
+    } else if (big!=null && big!=='' && !isNaN(Number(big))) bigN = Number(big);
+
+    var ev = [];
+    ev.push(kolN>0
+      ? '<span class="ev on">مؤثر دخل ×'+kolN+(kolAt?' · '+esc(cairoTime(kolAt)||''):'')+'</span>'
+      : '<span class="ev">مفيش مؤثر دخل</span>');
+    ev.push(bigN>0
+      ? '<span class="ev big">صفقة كبيرة '+usdTxt(bigUsd)+(bigMult!=null?' ×'+esc(String(bigMult)):'')+(bigAt?' · '+esc(cairoTime(bigAt)||''):'')+'</span>'
+      : '<span class="ev">مفيش صفقة كبيرة</span>');
+
+    // candle strip
+    var spark = '';
+    if (Array.isArray(candles) && candles.length){
+      var cs = candles.slice(-12);
+      var diffs = cs.map(function(c){ var o=Number(pick(c,'o','open')), cl=Number(pick(c,'c','close')); return (isFinite(o)&&isFinite(cl))?Math.abs(cl-o):0; });
+      var mx = Math.max.apply(null, diffs.concat([0.0000001]));
+      spark = '<div class="wspark">' + cs.map(function(c,i){
+        var o=Number(pick(c,'o','open')), cl=Number(pick(c,'c','close'));
+        var up = (isFinite(o)&&isFinite(cl)) ? cl>=o : true;
+        var hgt = 4 + Math.round(26*((diffs[i]||0)/mx));
+        return '<i class="'+(up?'':'dn')+'" style="height:'+hgt+'px"></i>';
+      }).join('') + '</div>';
+    }
+
+    var wl = watchLines(x);
+    var st = watchState(x, price==null?null:Number(price), wl.low==null?null:Number(wl.low), wl.high==null?null:Number(wl.high), wl.lowHit, wl.highHit);
+    var statusTxt = (x.status!=null && String(x.status).trim()!=='') ? String(x.status).trim() : null;
+    var showStatus = !!(statusTxt && (!st || statusTxt !== String(st.t).trim()));
+    var lon = num(wl.low,'money'), hin = num(wl.high,'money');
+
+    var atMs = at ? parseAt(at) : null;
+    var staleAt = atMs!=null && (Date.now()-atMs)/60000 > 30;
+    var chipTxt = 'شمعة ٥ دقائق', chipCls = '';
+    if (wl.low!=null || wl.high!=null){ if (st){ chipTxt = st.t; chipCls = st.cls||''; } }
+    else if (Array.isArray(candles) && candles.length>1){
+      var lastC = candles[candles.length-1];
+      var o0 = Number(pick(lastC,'o','open')), c0 = Number(pick(lastC,'c','close'));
+      if (isFinite(o0) && isFinite(c0)){ chipTxt = c0>=o0 ? 'شمعة خضراء' : 'شمعة حمراء'; chipCls = c0>=o0 ? 'ok' : 'neg'; }
+    }
+    var p5 = pv(c5), p1 = pv(c1), p24 = pv(c24), pd5 = pv(d5), pk5 = pv(k5), pl5 = pv(l5);
+    var hTxt = '—';
+    if (h5!=null && !isNaN(Number(h5))){
+      var hv = Number(h5);
+      hTxt = (hv>0?'+':'') + hv + (h5p!=null&&!isNaN(Number(h5p))?' ('+(Number(h5p)>0?'+':'')+Number(h5p).toFixed(1)+'%)':'');
+    } else if (h5p!=null && !isNaN(Number(h5p))){
+      hTxt = pct(h5p);
+    }
+    var hCls = (h5!=null && !isNaN(Number(h5))) ? (Number(h5)>0?'pos':Number(h5)<0?'neg':'') : ((h5p!=null&&!isNaN(Number(h5p)))?(Number(h5p)>0?'pos':Number(h5p)<0?'neg':''):'');
+
+    return '<div class="wcard">'
+      + '<div class="wh"><b>'+coinLink(x.sym||x.name||x.coin||x.ticker, x)+'</b>'
+      +   '<span class="chip'+(chipCls?' '+chipCls:'')+'">'+esc(chipTxt)+'</span></div>'
+      + '<div class="wp">'+(num(price,'money')!=null?num(price,'money'):'—')+'</div>'
+      + '<div class="wchg">'
+      +   '<span>٥ د <b class="'+p5.cls+'">'+p5.t+'</b></span>'
+      +   '<span>١ س <b class="'+p1.cls+'">'+p1.t+'</b></span>'
+      +   '<span>٢٤ س <b class="'+p24.cls+'">'+p24.t+'</b></span>'
+      + '</div>'
+      + '<div class="wgrid">'
+      +   cell('تغير العمق ٥د', pd5.t, pd5.cls)
+      +   cell('العمق (الناحيتين)', usdTxt(depth))
+      +   cell('تغير الـ k ٥د', pk5.t, pk5.cls)
+      +   cell('الـ k', money(kk))
+      +   cell('تغير السيولة ٥د', pl5.t, pl5.cls)
+      +   cell('السيولة', usdTxt(liq))
+      +   cell('نمو المحافظ ٥د', hTxt, hCls)
+      +   cell('الحاملين', ints(hold))
+      + '</div>'
+      + '<div class="wavg">'
+      +   '<div class="k">السعر مقابل متوسط البيع والشراء</div>'
+      +   '<div class="v '+vsPv.cls+'">'+vsPv.t+'</div>'
+      +   '<div class="sub"><span>متوسط الشراء '+money(avgB)+'</span><span>متوسط البيع '+money(avgS)+'</span></div>'
+      +   '<div class="cov">'+covLine(cov)+'</div>'
+      + '</div>'
+      + '<div class="wev">'+ev.join('')+'</div>'
+      + spark
+      + ((showStatus||lon!=null||hin!=null||at)?'<div class="wl">'
+          + (showStatus ? '<span>'+esc(statusTxt)+'</span>' : ((lon!=null?'<span>تحت '+lon+'</span>':'') + (hin!=null?'<span>فوق '+hin+'</span>':'')))
+          + (Array.isArray(candles)&&candles.length?'<span>آخر '+Math.min(12,candles.length)+' شمعة ٥ دقائق</span>':'')
+          + (at?('<span class="'+(staleAt?'wstale':'')+'">آخر قراءة '+esc(cairoTime(at)||'—')+(staleAt?' — متأخر':'')+'</span>'):'')
+          + '</div>':'')
+      + '</div>';
+  }
+
   function watchBlock(w){
     var list = null;
     if (Array.isArray(w)) list = w;
@@ -387,6 +556,11 @@ var MAX_ROWS = 5;
     else if (w && Array.isArray(w.watch)) list = w.watch;
     else if (w && Array.isArray(w.rows)) list = w.rows;
     if (!list || !list.length) return '';
+
+    var candleMode = !!((w && (Number(w.interval_min)===5 || String(w.mode||'').indexOf('candle')===0)) || list.some(has5m));
+    if (candleMode){
+      return '<section><h2>المراقبة <span class="hint">شمعة ٥ دقائق</span></h2>' + list.map(function(x){ return watchCandleCard(x, w); }).join('') + '</section>';
+    }
 
     var body = list.map(function(x){
       var quote = (x.quote && String(x.quote).trim()) ? String(x.quote).trim() : null;
@@ -464,18 +638,25 @@ var MAX_ROWS = 5;
       return new Promise(function(res){ setTimeout(res, 1500); }).then(fetchWatchOnce);
     });
   }
+  function watchMsg(main, sub){
+    return '<section><h2>المراقبة</h2><div class="na">'+esc(main)+(sub?'<span class="wsub">'+esc(sub)+'</span>':'')+'</div></section>';
+  }
   function loadWatch(){
     var slot = document.getElementById('watchslot');
     if (!slot) return;
+    function fail2(tag, main, sub){
+      slot.innerHTML = watchMsg(main, sub);
+      slot.setAttribute('data-watch-err', tag);
+    }
     try {
       fetchWatch().then(function(w){
-        if (!w) { slot.innerHTML = ''; slot.setAttribute('data-watch-err','no-data'); return; }
+        if (!w) { fail2('no-data','مفيش بيانات من المراقبة دلوقتي','آخر محاولة '+cairoTime(new Date().toISOString())); return; }
         var html;
-        try { html = watchBlock(w); } catch(e){ slot.innerHTML = ''; slot.setAttribute('data-watch-err','render:'+(e&&e.message||e)); return; }
+        try { html = watchBlock(w); } catch(e){ fail2('render','مش قادر أعرض بلوك المراقبة', String(e&&e.message||e)); return; }
         if (html) { slot.innerHTML = html; slot.removeAttribute('data-watch-err'); }
-        else { slot.innerHTML = ''; slot.setAttribute('data-watch-err','empty'); }
-      }).catch(function(e){ slot.innerHTML = ''; slot.setAttribute('data-watch-err','fetch:'+(e&&e.message||e)); });
-    } catch(e){ slot.innerHTML = ''; slot.setAttribute('data-watch-err','sync:'+(e&&e.message||e)); }
+        else { fail2('empty','مفيش عملة في المراقبة دلوقتي', null); }
+      }).catch(function(e){ fail2('fetch','مفيش بيانات من المراقبة دلوقتي','آخر محاولة '+cairoTime(new Date().toISOString())); });
+    } catch(e){ fail2('sync','مش قادر أعرض بلوك المراقبة', String(e&&e.message||e)); }
   }
 
   function render(d){
