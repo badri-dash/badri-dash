@@ -711,12 +711,26 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">صفقات ٥د</span><span class="v">'+(tx5.buys!=null?ints(tx5.buys)+' شراء':'—')+' · '+(tx5.sells!=null?ints(tx5.sells)+' بيع':'—')+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap</span></div>';
+    var spark = '';
+    if (candles.length > 1) {
+      var cs = candles.slice(-12);
+      var diffs = cs.map(function(c){ var o=Number(c.o), cl=Number(c.c); return (isFinite(o)&&isFinite(cl))?Math.abs(cl-o):0; });
+      var mx = Math.max.apply(null, diffs.concat([0.0000001]));
+      spark = '<div class="wspark">' + cs.map(function(c,i){
+        var o=Number(c.o), cl=Number(c.c);
+        var up = (isFinite(o)&&isFinite(cl)) ? cl>=o : true;
+        var hgt = 4 + Math.round(26*((diffs[i]||0)/mx));
+        return '<i class="'+(up?'':'dn')+'" style="height:'+hgt+'px"></i>';
+      }).join('') + '</div>';
+    }
     var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الـ k · نمو المحافظ · مشتريات KOL · الصفقات الكبيرة · شموع مقفولة</span>';
     return '<div class="wcard">'
       + '<div class="wh"><b>'+coinLink('JELLYT (JellyTerminal)', {mint:DEX_MINT})+'</b>'+chip+'</div>'
       + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):'—')+'</div>'
       + '<div class="wgrid">'+rows+'</div>'
       + '<div class="wev">'+ev+'</div>'
+      + spark
+      + (candles.length>1?'<div class="wl"><span>آخر '+Math.min(12,candles.length)+' شمعة ٥ دقائق مقفولة (GeckoTerminal)</span></div>':'')
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
       +   '<span>نوافذ متحركة من المزوّد (٥د/ساعة/٢٤س) · شموع مقفولة: '+candles.length+' · JELLYT/SOL على PumpSwap</span></div>'
       + '</div>';
