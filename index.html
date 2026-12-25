@@ -86,6 +86,9 @@
   .wcard .wspark{display:flex;align-items:flex-end;gap:3px;height:32px;margin-top:11px}
   .wcard .wspark i{flex:1;border-radius:2px;background:var(--pos);min-height:2px;display:block}
   .wcard .wspark i.dn{background:var(--neg)}
+  .ctabs{display:flex;gap:8px;margin:0 0 10px}
+  .ctab{flex:1;background:transparent;border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:10px;padding:7px 0;font:inherit;font-size:13px;opacity:.55;cursor:pointer}
+  .ctab.on{opacity:1;border-color:rgba(255,255,255,.55);font-weight:700;background:rgba(255,255,255,.05)}
   .wcard .ftabs{display:flex;gap:6px;margin-top:12px}
   .wcard .ftab{flex:1;background:transparent;border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:8px;padding:5px 0;font:inherit;font-size:12px;opacity:.55;cursor:pointer}
   .wcard .ftab.on{opacity:1;border-color:rgba(255,255,255,.5);font-weight:700}
@@ -652,12 +655,35 @@ var MAX_ROWS = 5;
   function watchMsg(main, sub){
     return '<section><h2>المراقبة</h2><div class="na">'+esc(main)+(sub?'<span class="wsub">'+esc(sub)+'</span>':'')+'</div></section>';
   }
-  // JELLYT watch reads the public DexScreener pair endpoint directly from this page.
+  // The watch reads the public DexScreener pair endpoint directly from this page.
   // CORS is open (access-control-allow-origin: *), 30s edge cache, so no Worker, no token, no extra host.
-  var DEX_PAIR = 'AgxsVbL9y1CEs68JF8N5aGUTauv9QtUXqGysChfHTsmv';
-  var DEX_MINT = 'FYgaJcuqXyL7RWdpgUHcxc2Lx74hDUyhuvEAAMv8pump';
-  var DEX_URL = 'https://api.dexscreener.com/latest/dex/pairs/solana/' + DEX_PAIR;
-  var DEX_KEY = 'jellyt.dex.last.v1';
+  // Every coin carries its own mint, its own pair and its own stored readings: switching coins never
+  // mixes one token's numbers into another's.
+  var COINS = [
+    {sym:'JELLYT', name:'JellyTerminal', dex:'PumpSwap',
+     mint:'FYgaJcuqXyL7RWdpgUHcxc2Lx74hDUyhuvEAAMv8pump', pair:'AgxsVbL9y1CEs68JF8N5aGUTauv9QtUXqGysChfHTsmv'},
+    {sym:'HELP', name:'HELP', dex:'PumpSwap',
+     mint:'2is7HzXNGndkc2zRVC4GbUJRqtnUGPiVCSSdv1BJjzgG', pair:'HtZPyCXWLnoMGpN4Fn18bBxivGeD99xSvwVHdqvHcQ44'}
+  ];
+  var COIN_KEY = 'jellyt.coin.v1';
+  var COIN = (function(){
+    var want = null;
+    try { want = localStorage.getItem(COIN_KEY); } catch(e){}
+    return COINS.filter(function(c){ return c.sym === want; })[0] || COINS[0];
+  })();
+  var DEX_PAIR = COIN.pair, DEX_MINT = COIN.mint;
+  function dexUrl(){ return 'https://api.dexscreener.com/latest/dex/pairs/solana/' + DEX_PAIR; }
+  function dexKey(){ return 'jellyt.dex.last.v1.' + DEX_MINT; }
+  function candleKey(){ return 'jellyt.candles.v2.' + DEX_MINT; }
+  function poolKey(){ return 'jellyt.pool.v1.' + DEX_MINT; }
+  function histKey(){ return 'jellyt.hist.v1.' + DEX_MINT; }
+  function setCoin(sym){
+    var c = COINS.filter(function(x){ return x.sym === sym; })[0];
+    if (!c) return false;
+    COIN = c; DEX_PAIR = c.pair; DEX_MINT = c.mint;
+    try { localStorage.setItem(COIN_KEY, c.sym); } catch(e){}
+    return true;
+  }
   var FRAME_KEY = 'jellyt.frame.v1';
   // Same source, three aggregates. Gecko returns the bucket that is still forming, so every list is
   // filtered to buckets whose close time has passed: only closed candles are ever charted or quoted.
@@ -669,16 +695,14 @@ var MAX_ROWS = 5;
   // 5m is the default every time the page opens; a frame picked while the page is open stays for that visit.
   var ACTIVE_FRAME = '5m';
   var CANDLE_SRC = 'live';   // 'cache' when this render reused the stored copy instead of asking Gecko again
-  var CANDLE_LS = 'jellyt.candles.v1';
-  var POOL_LS = 'jellyt.pool.v1';
+
   function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
   function lsPut(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
   // One reading a minute, kept in localStorage under a key that carries the mint: a different token starts empty.
   // Window is capped at the last 90 minutes and 120 rows. Used only for the frames no provider publishes
   // (15m liquidity and holder change). A refresh does not clear it; a stale newest reading does invalidate it.
-  var HIST_KEY = 'jellyt.hist.v1.' + DEX_MINT;
   var HIST_WINDOW_MS = 90*60000, HIST_MAX_ROWS = 120, HIST_FRESH_MS = 180000;
-  function histLoad(){ try { var h = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(h) ? h : []; } catch(e){ return []; } }
+  function histLoad(){ try { var h = JSON.parse(localStorage.getItem(histKey()) || '[]'); return Array.isArray(h) ? h : []; } catch(e){ return []; } }
   function histPush(d, aux){
     try {
       var h = histLoad(), now = Date.now();
@@ -686,7 +710,7 @@ var MAX_ROWS = 5;
       var last = h.length ? h[h.length-1] : null;
       if (last && (now - last.at) < 45000) h[h.length-1] = row; else h.push(row);
       h = h.filter(function(x){ return (now - x.at) <= HIST_WINDOW_MS; });
-      localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-HIST_MAX_ROWS)));
+      localStorage.setItem(histKey(), JSON.stringify(h.slice(-HIST_MAX_ROWS)));
     } catch(e){}
   }
   function histDelta(minutes){
@@ -722,7 +746,7 @@ var MAX_ROWS = 5;
   }
   function fetchCandles(){
     var now = Date.now();
-    var store = lsGet(CANDLE_LS);
+    var store = lsGet(candleKey());
     if (!store || !store.frames) store = {frames:{}};
     // a frame is fresh on its own clock, so one failed frame can never pin another one to «—»
     var need = FRAMES.filter(function(f){
@@ -761,14 +785,14 @@ var MAX_ROWS = 5;
       });
     });
     return chain.then(function(){
-      lsPut(CANDLE_LS, store);
+      lsPut(candleKey(), store);
       return candlePick(store);
     });
   }
 
   function pct2(v){ return (v==null||isNaN(Number(v))) ? '—' : (Number(v)>0?'+':'') + Number(v).toFixed(2) + '%'; }
   function fetchDexOnce(){
-    return fetch(DEX_URL, {cache:'no-store'}).then(function(r){
+    return fetch(dexUrl(), {cache:'no-store'}).then(function(r){
       if (!r.ok) throw new Error('dex '+r.status);
       return r.json();
     }).then(function(j){
@@ -798,15 +822,15 @@ var MAX_ROWS = 5;
       .then(function(r){ if (!r.ok) throw new Error('jup '+r.status); return r.json(); })
       .then(function(a){ var t=(a||[])[0]||{}; return {holders:t.holderCount, s5:t.stats5m||null, s1:t.stats1h||null}; })
       .catch(function(){ return null; });
-    var poolStored = lsGet(POOL_LS);
+    var poolStored = lsGet(poolKey());
     var p = (poolStored && (Date.now() - poolStored.at) < 60000)
       ? Promise.resolve(poolStored.v)
       : fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR, {cache:'no-store'})
           .then(function(r){ if (!r.ok) throw new Error('gecko pool '+r.status); return r.json(); })
-          .then(function(o){ var a=((o||{}).data||{}).attributes||{}; var v={tx:a.transactions||null, vol:a.volume_usd||null}; lsPut(POOL_LS, {at:Date.now(), v:v}); return v; })
+          .then(function(o){ var a=((o||{}).data||{}).attributes||{}; var v={tx:a.transactions||null, vol:a.volume_usd||null}; lsPut(poolKey(), {at:Date.now(), v:v}); return v; })
           .catch(function(){ return poolStored ? poolStored.v : null; });
-    var k = fetchWorker('/k.json');
-    var kol = fetchWorker('/kol.json');
+    var k = fetchWorker('/k.json?mint=' + DEX_MINT + '&pool=' + DEX_PAIR);
+    var kol = fetchWorker('/kol.json?mint=' + DEX_MINT);
     return Promise.all([j, fetchCandles(), p, k, kol]).then(function(r){ return {jup:r[0], candles:r[1], pool:r[2], k:r[3], kol:r[4]}; });
   }
   function dexCard(d, stale, aux){
@@ -838,7 +862,7 @@ var MAX_ROWS = 5;
     function compact(v){ var n=Number(v); if(!isFinite(n)) return '—'; if(Math.abs(n)>=1e9) return n.toExponential(2).replace('e+','e'); return Math.round(n).toLocaleString('en-US'); }
     var kObj = (aux && aux.k && aux.k.ok) ? aux.k : null;
     var kTxt = kObj ? compact(kObj.k) : '—';
-    var kNote = kObj ? (compact(kObj.base_ui)+' JELLYT × '+compact(kObj.quote_ui)+' SOL · وحدات طبيعية مش دولار')
+    var kNote = kObj ? (compact(kObj.base_ui)+' '+COIN.sym+' × '+compact(kObj.quote_ui)+' SOL · وحدات طبيعية مش دولار')
                      : ('غير متاح' + (aux && aux.k && aux.k.error ? ' ('+aux.k.error+')' : ''));
     var kolObj = (aux && aux.kol && aux.kol.ok) ? aux.kol : null;
     var kolIn = kolObj ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : '—';
@@ -875,7 +899,7 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">مؤثرين دخلوا · '+kolPeriod+'</span><span class="v">'+kolIn+'</span></div>'
       + '<div class="wi"><span class="k">مؤثرين خرجوا · '+kolPeriod+'</span><span class="v">'+kolOut+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
-      + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap</span></div>';
+      + '<div class="wi"><span class="k">البول</span><span class="v">'+esc(COIN.dex)+'</span></div>';
     var spark = '';
     if (candles.length > 1) {
       var cs = candles.slice(-12);
@@ -890,7 +914,7 @@ var MAX_ROWS = 5;
     }
     var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الصفقات الكبيرة</span>';
     return '<div class="wcard">'
-      + '<div class="wh"><b>'+coinLink('JELLYT (JellyTerminal)', {mint:DEX_MINT})+'</b>'+chip+'</div>'
+      + '<div class="wh"><b>'+coinLink(COIN.sym + ' (' + COIN.name + ')', {mint:DEX_MINT})+'</b>'+chip+'</div>'
       + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):'—')+'</div>'
       + '<div class="wgrid">'+rows+'</div>'
       + '<div class="wev">'+ev+'</div>'
@@ -909,27 +933,32 @@ var MAX_ROWS = 5;
             var lab = f.k === '5m' ? '٥ دقايق' : (f.k === '15m' ? '١٥ دقيقة' : 'ساعة');
             return '<span dir="rtl" style="unicode-bidi:isolate;white-space:nowrap">'+lab+' '+(by[f.k]?by[f.k].length:0)+'</span>';
           }).join(' · ')+'</span>'
-      +   '<span dir="rtl">نوافذ متحركة من المزوّد · JELLYT/SOL على PumpSwap</span></div>'
+      +   '<span dir="rtl">نوافذ متحركة من المزوّد · '+esc(COIN.sym)+'/SOL على '+esc(COIN.dex)+'</span></div>'
       + '</div>';
+  }
+  function coinTabs(){
+    return '<div class="ctabs">' + COINS.map(function(c){
+      return '<button class="ctab'+(c.sym === COIN.sym ? ' on' : '')+'" data-coin="'+esc(c.sym)+'">'+esc(c.sym)+'</button>';
+    }).join('') + '</div>';
   }
   function loadWatch(){
     var slot = document.getElementById('watchslot');
     if (!slot) return;
     function lastGood(){
-      try { return JSON.parse(localStorage.getItem(DEX_KEY) || 'null'); } catch(e){ return null; }
+      try { return JSON.parse(localStorage.getItem(dexKey()) || 'null'); } catch(e){ return null; }
     }
     function paint(){
       if (!LAST.d) return;
       var html;
       try { html = dexCard(LAST.d, LAST.stale, LAST.aux); }
       catch(err) { slot.innerHTML = '<section><h2>المراقبة</h2><div class="na">خطأ عرض: '+String(err&&err.message||err)+'</div></section>'; return; }
-      slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · شموع مقفولة</span></h2>' + html + '</section>';
+      slot.innerHTML = '<section><h2>المراقبة <span class="hint">'+esc(COIN.sym)+' · شموع مقفولة</span></h2>' + coinTabs() + html + '</section>';
       slot.removeAttribute('data-watch-err');
     }
     function draw(){
       Promise.all([fetchDex(), fetchAux()]).then(function(r){
         var d = r[0], aux = r[1];
-        try { localStorage.setItem(DEX_KEY, JSON.stringify(d)); } catch(e){}
+        try { localStorage.setItem(dexKey(), JSON.stringify(d)); } catch(e){}
         histPush(d, aux);
         LAST = {d:d, aux:aux, stale:false};
         paint();
@@ -941,12 +970,22 @@ var MAX_ROWS = 5;
           slot.setAttribute('data-watch-err','stale');
         } else {
           LAST = {d:null, aux:null, stale:false};
-          slot.innerHTML = '<section><h2>المراقبة <span class="hint">JELLYT · شموع مقفولة</span></h2>' + watchWaitingCard(null) + '</section>';
+          slot.innerHTML = '<section><h2>المراقبة <span class="hint">'+esc(COIN.sym)+' · شموع مقفولة</span></h2>' + coinTabs() + watchWaitingCard(null) + '</section>';
           slot.setAttribute('data-watch-err','fetch');
         }
       });
     }
     slot.onclick = function(ev){
+      var t = ev.target;
+      while (t && t !== slot && !(t.getAttribute && (t.getAttribute('data-coin') || t.getAttribute('data-frame')))) t = t.parentNode;
+      if (t && t !== slot && t.getAttribute && t.getAttribute('data-coin')) {
+        var sym = t.getAttribute('data-coin');
+        if (sym === COIN.sym || !setCoin(sym)) return;
+        LAST = {d:null, aux:null, stale:false};   // nothing from the other coin may survive the switch
+        slot.innerHTML = '<section><h2>المراقبة <span class="hint">'+esc(COIN.sym)+' · شموع مقفولة</span></h2>' + coinTabs() + '<div class="na">بيحمّل…</div></section>';
+        draw();
+        return;
+      }
       var el = ev.target;
       while (el && el !== slot && !(el.getAttribute && el.getAttribute('data-frame'))) el = el.parentNode;
       if (!el || el === slot || !el.getAttribute) return;
