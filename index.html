@@ -750,6 +750,12 @@ var MAX_ROWS = 5;
   // Secondary sources, all verified reachable from this origin in a real browser:
   //   Jupiter tokens v2 -> holder count + rolling 5m holder/liquidity change
   //   GeckoTerminal OHLCV -> closed 5-minute candles
+  var WORKER = 'https://jellyt-capture.sehttyar.workers.dev';
+  function fetchWorker(path){
+    return fetch(WORKER + path, {cache:'no-store'})
+      .then(function(r){ return r.json().then(function(j){ return j; }, function(){ return {ok:false, error:'bad json'}; }); })
+      .catch(function(){ return {ok:false, error:'unreachable'}; });
+  }
   function fetchAux(){
     var j = fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + DEX_MINT, {cache:'no-store'})
       .then(function(r){ if (!r.ok) throw new Error('jup '+r.status); return r.json(); })
@@ -759,7 +765,9 @@ var MAX_ROWS = 5;
       .then(function(r){ if (!r.ok) throw new Error('gecko pool '+r.status); return r.json(); })
       .then(function(o){ var a=((o||{}).data||{}).attributes||{}; return {tx:a.transactions||null, vol:a.volume_usd||null}; })
       .catch(function(){ return null; });
-    return Promise.all([j, fetchCandles(), p]).then(function(r){ return {jup:r[0], candles:r[1], pool:r[2]}; });
+    var k = fetchWorker('/k.json');
+    var kol = fetchWorker('/kol.json');
+    return Promise.all([j, fetchCandles(), p, k, kol]).then(function(r){ return {jup:r[0], candles:r[1], pool:r[2], k:r[3], kol:r[4]}; });
   }
   function dexCard(d, stale, aux){
     // money()/cell() live inside jellytCard, so the dex card carries its own formatter.
@@ -787,6 +795,14 @@ var MAX_ROWS = 5;
     if (jst && holdersNow != null && jst.holderChange != null) { rate = holdersNow * (Number(jst.holderChange)/100) / (winMin/60); rateBasis = '(متداول)'; }
     else if (meas && meas.holdersAbs != null) { rate = meas.holdersAbs / (meas.min/60); rateBasis = '(مقيس، '+meas.min+' دقيقة)'; }
     var rateTxt = rate != null ? ((rate>0?'+':'') + Math.round(rate) + ' حامل/ساعة') : '—';
+    function compact(v){ var n=Number(v); if(!isFinite(n)) return '—'; if(Math.abs(n)>=1e9) return n.toExponential(2).replace('e+','e'); return Math.round(n).toLocaleString('en-US'); }
+    var kObj = (aux && aux.k && aux.k.ok) ? aux.k : null;
+    var kTxt = kObj ? compact(kObj.k) : '—';
+    var kNote = kObj ? (compact(kObj.base_ui)+' JELLYT × '+compact(kObj.quote_ui)+' SOL · وحدات طبيعية مش دولار')
+                     : ('غير متاح' + (aux && aux.k && aux.k.error ? ' ('+aux.k.error+')' : ''));
+    var kolObj = (aux && aux.kol && aux.kol.ok) ? aux.kol : null;
+    var kolIn = kolObj ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : '—';
+    var kolOut = kolObj ? (ints(kolObj.sells.wallets) + ' مؤثر · ' + cash(kolObj.sells.usd)) : '—';
     var priceChg = (lastCandle && prevCandle && Number(prevCandle.c) > 0) ? ((Number(lastCandle.c)-Number(prevCandle.c))/Number(prevCandle.c)*100) : null;
     var liqChg = jst ? jst.liquidityChange : (meas ? meas.liq : null);
     var holdChg = jst ? jst.holderChange : (meas ? meas.holders : null);
@@ -808,6 +824,9 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
       + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">الـ k (JELLYT·SOL)</span><span class="v">'+kTxt+'</span></div>'
+      + '<div class="wi"><span class="k">مؤثرين دخلوا (فيد عام)</span><span class="v">'+kolIn+'</span></div>'
+      + '<div class="wi"><span class="k">مؤثرين خرجوا (فيد عام)</span><span class="v">'+kolOut+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">PumpSwap</span></div>';
     var spark = '';
@@ -822,7 +841,7 @@ var MAX_ROWS = 5;
         return '<i class="'+(up?'':'dn')+'" style="height:'+hgt+'px"></i>';
       }).join('') + '</div>';
     }
-    var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الـ k · مشتريات KOL · الصفقات الكبيرة</span>';
+    var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الصفقات الكبيرة</span>';
     return '<div class="wcard">'
       + '<div class="wh"><b>'+coinLink('JELLYT (JellyTerminal)', {mint:DEX_MINT})+'</b>'+chip+'</div>'
       + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):'—')+'</div>'
@@ -834,6 +853,8 @@ var MAX_ROWS = 5;
         }).join('') + '</div>'
       + spark
       + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal)'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
+      + '<div class="wl"><span>k: '+kNote+'</span>'
+      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · آخر نشاط '+(cairoTime(kolObj.last_at)||'—')):'')+'</span></div>'
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
       +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش (القراءات محفوظة في المتصفح، الريفريش مش بيصفّرها)</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
