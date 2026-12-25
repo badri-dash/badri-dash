@@ -89,6 +89,7 @@
   .ctabs{display:flex;gap:8px;margin:0 0 10px}
   .ctab{flex:1;background:transparent;border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:10px;padding:7px 0;font:inherit;font-size:13px;opacity:.55;cursor:pointer}
   .ctab.on{opacity:1;border-color:rgba(255,255,255,.55);font-weight:700;background:rgba(255,255,255,.05)}
+  .ctab .cdot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#f0b429;margin-inline-start:6px;vertical-align:middle;opacity:.9}
   .wcard .ftabs{display:flex;gap:6px;margin-top:12px}
   .wcard .ftab{flex:1;background:transparent;border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:8px;padding:5px 0;font:inherit;font-size:12px;opacity:.55;cursor:pointer}
   .wcard .ftab.on{opacity:1;border-color:rgba(255,255,255,.5);font-weight:700}
@@ -673,10 +674,13 @@ var MAX_ROWS = 5;
   })();
   var DEX_PAIR = COIN.pair, DEX_MINT = COIN.mint;
   function dexUrl(){ return 'https://api.dexscreener.com/latest/dex/pairs/solana/' + DEX_PAIR; }
-  function dexKey(){ return 'jellyt.dex.last.v1.' + DEX_MINT; }
-  function candleKey(){ return 'jellyt.candles.v2.' + DEX_MINT; }
-  function poolKey(){ return 'jellyt.pool.v1.' + DEX_MINT; }
-  function histKey(){ return 'jellyt.hist.v1.' + DEX_MINT; }
+  function dexKey(c){ return 'jellyt.dex.last.v1.' + (c||COIN).mint; }
+  function candleKey(c){ return 'jellyt.candles.v2.' + (c||COIN).mint; }
+  function poolKey(c){ return 'jellyt.pool.v1.' + (c||COIN).mint; }
+  function histKey(c){ return 'jellyt.hist.v1.' + (c||COIN).mint; }
+  function frameKey(c){ return 'jellyt.frame.v1.' + (c||COIN).mint; }
+  function frameOf(c){ var v = null; try { v = localStorage.getItem(frameKey(c)); } catch(e){} return v || '5m'; }
+  function setFrame(c, k){ try { localStorage.setItem(frameKey(c), k); } catch(e){} }
   function setCoin(sym){
     var c = COINS.filter(function(x){ return x.sym === sym; })[0];
     if (!c) return false;
@@ -692,8 +696,7 @@ var MAX_ROWS = 5;
     {k:'15m', label:'١٥ دقيقة', path:'minute?aggregate=15&limit=13', ms:900000},
     {k:'1h',  label:'ساعة',     path:'hour?aggregate=1&limit=13',    ms:3600000}
   ];
-  // 5m is the default every time the page opens; a frame picked while the page is open stays for that visit.
-  var ACTIVE_FRAME = '5m';
+  // Each coin remembers its own frame: switching coins never rewrites the other coin's choice.
   var CANDLE_SRC = 'live';   // 'cache' when this render reused the stored copy instead of asking Gecko again
 
   function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
@@ -702,19 +705,19 @@ var MAX_ROWS = 5;
   // Window is capped at the last 90 minutes and 120 rows. Used only for the frames no provider publishes
   // (15m liquidity and holder change). A refresh does not clear it; a stale newest reading does invalidate it.
   var HIST_WINDOW_MS = 90*60000, HIST_MAX_ROWS = 120, HIST_FRESH_MS = 180000;
-  function histLoad(){ try { var h = JSON.parse(localStorage.getItem(histKey()) || '[]'); return Array.isArray(h) ? h : []; } catch(e){ return []; } }
-  function histPush(d, aux){
+  function histLoad(c){ try { var h = JSON.parse(localStorage.getItem(histKey(c)) || '[]'); return Array.isArray(h) ? h : []; } catch(e){ return []; } }
+  function histPush(c, d, aux){
     try {
-      var h = histLoad(), now = Date.now();
+      var h = histLoad(c), now = Date.now();
       var row = {at:now, liq:(d && d.liq!=null?Number(d.liq):null), holders:(aux && aux.jup && aux.jup.holders!=null?Number(aux.jup.holders):null)};
       var last = h.length ? h[h.length-1] : null;
       if (last && (now - last.at) < 45000) h[h.length-1] = row; else h.push(row);
       h = h.filter(function(x){ return (now - x.at) <= HIST_WINDOW_MS; });
-      localStorage.setItem(histKey(), JSON.stringify(h.slice(-HIST_MAX_ROWS)));
+      localStorage.setItem(histKey(c), JSON.stringify(h.slice(-HIST_MAX_ROWS)));
     } catch(e){}
   }
-  function histDelta(minutes){
-    var h = histLoad();
+  function histDelta(c, minutes){
+    var h = histLoad(c);
     if (h.length < 2) return null;
     var now = Date.now();
     var newest = h[h.length-1];
@@ -744,9 +747,10 @@ var MAX_ROWS = 5;
     });
     return by;
   }
-  function fetchCandles(){
+  function fetchCandles(c){
+    c = c || COIN;
     var now = Date.now();
-    var store = lsGet(candleKey());
+    var store = lsGet(candleKey(c));
     if (!store || !store.frames) store = {frames:{}};
     // a frame is fresh on its own clock, so one failed frame can never pin another one to «—»
     var need = FRAMES.filter(function(f){
@@ -756,7 +760,7 @@ var MAX_ROWS = 5;
     if (!need.length) { CANDLE_SRC = 'cache'; return Promise.resolve(candlePick(store)); }
     function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
     function ohlcvOnce(f){
-      return fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR + '/ohlcv/' + f.path, {cache:'no-store'})
+      return fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + c.pair + '/ohlcv/' + f.path, {cache:'no-store'})
         .then(function(r){ if (!r.ok) { var e = new Error('gecko '+r.status); e.status = r.status; throw e; } return r.json(); })
         .then(function(o){
           var l = (((o||{}).data||{}).attributes||{}).ohlcv_list || [];
@@ -785,27 +789,28 @@ var MAX_ROWS = 5;
       });
     });
     return chain.then(function(){
-      lsPut(candleKey(), store);
+      lsPut(candleKey(c), store);
       return candlePick(store);
     });
   }
 
   function pct2(v){ return (v==null||isNaN(Number(v))) ? '—' : (Number(v)>0?'+':'') + Number(v).toFixed(2) + '%'; }
-  function fetchDexOnce(){
-    return fetch(dexUrl(), {cache:'no-store'}).then(function(r){
+  function fetchDexOnce(c){
+    c = c || COIN;
+    return fetch('https://api.dexscreener.com/latest/dex/pairs/solana/' + c.pair, {cache:'no-store'}).then(function(r){
       if (!r.ok) throw new Error('dex '+r.status);
       return r.json();
     }).then(function(j){
       var p = (j.pairs||[])[0];
       if (!p) throw new Error('no pair');
-      if ((p.baseToken||{}).address !== DEX_MINT) throw new Error('pair identity');
+      if ((p.baseToken||{}).address !== c.mint) throw new Error('pair identity');
       return { price:p.priceUsd, chg:p.priceChange||{}, liq:(p.liquidity||{}).usd, vol:(p.volume||{}),
                txns:(p.txns||{}), mcap:p.marketCap, dex:p.dexId, at:new Date().toISOString() };
     });
   }
-  function fetchDex(){
-    return fetchDexOnce().catch(function(){
-      return new Promise(function(res){ setTimeout(res, 2000); }).then(fetchDexOnce);
+  function fetchDex(c){
+    return fetchDexOnce(c).catch(function(){
+      return new Promise(function(res){ setTimeout(res, 2000); }).then(function(){ return fetchDexOnce(c); });
     });
   }
   // Secondary sources, all verified reachable from this origin in a real browser:
@@ -817,34 +822,36 @@ var MAX_ROWS = 5;
       .then(function(r){ return r.json().then(function(j){ return j; }, function(){ return {ok:false, error:'bad json'}; }); })
       .catch(function(){ return {ok:false, error:'unreachable'}; });
   }
-  function fetchAux(){
-    var j = fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + DEX_MINT, {cache:'no-store'})
+  function fetchAux(c){
+    c = c || COIN;
+    var j = fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + c.mint, {cache:'no-store'})
       .then(function(r){ if (!r.ok) throw new Error('jup '+r.status); return r.json(); })
       .then(function(a){ var t=(a||[])[0]||{}; return {holders:t.holderCount, s5:t.stats5m||null, s1:t.stats1h||null}; })
       .catch(function(){ return null; });
-    var poolStored = lsGet(poolKey());
+    var poolStored = lsGet(poolKey(c));
     var p = (poolStored && (Date.now() - poolStored.at) < 60000)
       ? Promise.resolve(poolStored.v)
-      : fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR, {cache:'no-store'})
+      : fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + c.pair, {cache:'no-store'})
           .then(function(r){ if (!r.ok) throw new Error('gecko pool '+r.status); return r.json(); })
-          .then(function(o){ var a=((o||{}).data||{}).attributes||{}; var v={tx:a.transactions||null, vol:a.volume_usd||null}; lsPut(poolKey(), {at:Date.now(), v:v}); return v; })
+          .then(function(o){ var a=((o||{}).data||{}).attributes||{}; var v={tx:a.transactions||null, vol:a.volume_usd||null}; lsPut(poolKey(c), {at:Date.now(), v:v}); return v; })
           .catch(function(){ return poolStored ? poolStored.v : null; });
-    var k = fetchWorker('/k.json?mint=' + DEX_MINT + '&pool=' + DEX_PAIR);
-    var kol = fetchWorker('/kol.json?mint=' + DEX_MINT);
-    return Promise.all([j, fetchCandles(), p, k, kol]).then(function(r){ return {jup:r[0], candles:r[1], pool:r[2], k:r[3], kol:r[4]}; });
+    var k = fetchWorker('/k.json?mint=' + c.mint + '&pool=' + c.pair);
+    var kol = fetchWorker('/kol.json?mint=' + c.mint);
+    return Promise.all([j, fetchCandles(c), p, k, kol]).then(function(r){ return {jup:r[0], candles:r[1], pool:r[2], k:r[3], kol:r[4]}; });
   }
-  function dexCard(d, stale, aux){
+  function dexCard(c, d, stale, aux){
+    c = c || COIN;
     // money()/cell() live inside jellytCard, so the dex card carries its own formatter.
     function cash(v){ var t=(v==null||v===''||isNaN(Number(v)))?null:Number(v); return t==null?'—':(Math.round(t).toLocaleString('en-US')+'$'); }
     var by = (aux && aux.candles) || {};
-    var frame = FRAMES.filter(function(f){ return f.k === ACTIVE_FRAME; })[0] || FRAMES[0];
+    var frame = FRAMES.filter(function(f){ return f.k === frameOf(c); })[0] || FRAMES[0];
     var candles = by[frame.k] || [];
     var lastCandle = candles.length ? candles[candles.length-1] : null;
     var prevCandle = candles.length > 1 ? candles[candles.length-2] : null;
     var chg = d.chg||{};
     var dsKey = frame.k === '5m' ? 'm5' : (frame.k === '1h' ? 'h1' : null);
     var jst = (aux && aux.jup) ? ({'5m': aux.jup.s5, '1h': aux.jup.s1})[frame.k] || null : null;
-    var meas = (!jst && frame.k === '15m') ? histDelta(15) : null;
+    var meas = (!jst && frame.k === '15m') ? histDelta(c, 15) : null;
     // Gecko publishes counts and unique buyers per window (m5/m15/m30/h1/...), but volume only as a total.
     var gk = frame.k === '5m' ? 'm5' : (frame.k === '15m' ? 'm15' : 'h1');
     var gtx = (aux && aux.pool && aux.pool.tx) ? (aux.pool.tx[gk] || null) : null;
@@ -862,7 +869,7 @@ var MAX_ROWS = 5;
     function compact(v){ var n=Number(v); if(!isFinite(n)) return '—'; if(Math.abs(n)>=1e9) return n.toExponential(2).replace('e+','e'); return Math.round(n).toLocaleString('en-US'); }
     var kObj = (aux && aux.k && aux.k.ok) ? aux.k : null;
     var kTxt = kObj ? compact(kObj.k) : '—';
-    var kNote = kObj ? (compact(kObj.base_ui)+' '+COIN.sym+' × '+compact(kObj.quote_ui)+' SOL · وحدات طبيعية مش دولار')
+    var kNote = kObj ? (compact(kObj.base_ui)+' '+c.sym+' × '+compact(kObj.quote_ui)+' SOL · وحدات طبيعية مش دولار')
                      : ('غير متاح' + (aux && aux.k && aux.k.error ? ' ('+aux.k.error+')' : ''));
     var kolObj = (aux && aux.kol && aux.kol.ok) ? aux.kol : null;
     var kolIn = kolObj ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : '—';
@@ -895,11 +902,11 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
       + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
-      + '<div class="wi"><span class="k">الـ k ('+esc(COIN.sym)+'·SOL)</span><span class="v">'+kTxt+'</span></div>'
+      + '<div class="wi"><span class="k">الـ k ('+esc(c.sym)+'·SOL)</span><span class="v">'+kTxt+'</span></div>'
       + '<div class="wi"><span class="k">مؤثرين دخلوا · '+kolPeriod+'</span><span class="v">'+kolIn+'</span></div>'
       + '<div class="wi"><span class="k">مؤثرين خرجوا · '+kolPeriod+'</span><span class="v">'+kolOut+'</span></div>'
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
-      + '<div class="wi"><span class="k">البول</span><span class="v">'+esc(COIN.dex)+'</span></div>';
+      + '<div class="wi"><span class="k">البول</span><span class="v">'+esc(c.dex)+'</span></div>';
     var spark = '';
     if (candles.length > 1) {
       var cs = candles.slice(-12);
@@ -914,7 +921,7 @@ var MAX_ROWS = 5;
     }
     var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الصفقات الكبيرة</span>';
     return '<div class="wcard">'
-      + '<div class="wh"><b>'+coinLink(COIN.name && COIN.name !== COIN.sym ? (COIN.sym + ' (' + COIN.name + ')') : COIN.sym, {mint:DEX_MINT})+'</b>'+chip+'</div>'
+      + '<div class="wh"><b>'+coinLink(c.name && c.name !== c.sym ? (c.sym + ' (' + c.name + ')') : c.sym, {mint:c.mint})+'</b>'+chip+'</div>'
       + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):'—')+'</div>'
       + '<div class="wgrid">'+rows+'</div>'
       + '<div class="wev">'+ev+'</div>'
@@ -933,70 +940,98 @@ var MAX_ROWS = 5;
             var lab = f.k === '5m' ? '٥ دقايق' : (f.k === '15m' ? '١٥ دقيقة' : 'ساعة');
             return '<span dir="rtl" style="unicode-bidi:isolate;white-space:nowrap">'+lab+' '+(by[f.k]?by[f.k].length:0)+'</span>';
           }).join(' · ')+'</span>'
-      +   '<span dir="rtl">نوافذ متحركة من المزوّد · '+esc(COIN.sym)+'/SOL على '+esc(COIN.dex)+'</span></div>'
+      +   '<span dir="rtl">نوافذ متحركة من المزوّد · '+esc(c.sym)+'/SOL على '+esc(c.dex)+'</span></div>'
       + '</div>';
   }
+  var STATE = {};     // sym -> {d, aux, stale}: each coin keeps its own last known card in this page
+  var LOADING = {};   // sym -> true while a refresh for that coin is in flight
+
   function coinTabs(){
     return '<div class="ctabs">' + COINS.map(function(c){
-      return '<button class="ctab'+(c.sym === COIN.sym ? ' on' : '')+'" data-coin="'+esc(c.sym)+'">'+esc(c.sym)+'</button>';
+      var on = c.sym === COIN.sym, busy = !!LOADING[c.sym];
+      return '<button class="ctab'+(on?' on':'')+'" data-coin="'+esc(c.sym)+'">'+esc(c.sym)+(busy?'<i class="cdot"></i>':'')+'</button>';
     }).join('') + '</div>';
   }
+
   function loadWatch(){
     var slot = document.getElementById('watchslot');
     if (!slot) return;
-    function lastGood(){
-      try { return JSON.parse(localStorage.getItem(dexKey()) || 'null'); } catch(e){ return null; }
+
+    function storedReading(c){
+      try { return JSON.parse(localStorage.getItem(dexKey(c)) || 'null'); } catch(e){ return null; }
+    }
+    // the side numbers (candles, k, KOL, pool window) are stored per coin too, so a switch shows a full card
+    function storedAux(c){
+      try { var v = JSON.parse(localStorage.getItem('jellyt.aux.v1.' + c.mint) || 'null'); return (v && v.aux) ? v.aux : null; } catch(e){ return null; }
+    }
+    // the last known state of a coin: in memory once seen this visit, otherwise the reading saved in the browser
+    function stateFor(c){
+      if (STATE[c.sym]) return STATE[c.sym];
+      var g = storedReading(c);
+      if (g) STATE[c.sym] = {d:g, aux:storedAux(c), stale:true};
+      return STATE[c.sym] || null;
+    }
+    function shell(inner){
+      return '<section><h2>المراقبة <span class="hint">'+esc(COIN.sym)+' · شموع مقفولة</span></h2>' + coinTabs() + inner + '</section>';
+    }
+    function tabsOnly(){
+      var t = slot.querySelector('.ctabs');
+      if (t) t.outerHTML = coinTabs();
     }
     function paint(){
-      if (!LAST.d) return;
+      var st = stateFor(COIN);
+      if (!st || !st.d) { slot.innerHTML = shell(watchWaitingCard(null)); slot.setAttribute('data-watch-err','fetch'); return; }
       var html;
-      try { html = dexCard(LAST.d, LAST.stale, LAST.aux); }
-      catch(err) { slot.innerHTML = '<section><h2>المراقبة</h2><div class="na">خطأ عرض: '+String(err&&err.message||err)+'</div></section>'; return; }
-      slot.innerHTML = '<section><h2>المراقبة <span class="hint">'+esc(COIN.sym)+' · شموع مقفولة</span></h2>' + coinTabs() + html + '</section>';
+      try { html = dexCard(COIN, st.d, st.stale, st.aux); }
+      catch(err) { slot.innerHTML = shell('<div class="na">خطأ عرض: '+String(err&&err.message||err)+'</div>'); return; }
+      slot.innerHTML = shell(html);
       slot.removeAttribute('data-watch-err');
+      if (st.stale) slot.setAttribute('data-watch-err','stale');
     }
-    function draw(){
-      Promise.all([fetchDex(), fetchAux()]).then(function(r){
+    // fetch a coin in the background: the numbers already on screen are never cleared while it runs
+    function refresh(c){
+      if (LOADING[c.sym]) return;
+      LOADING[c.sym] = true;
+      if (c.sym === COIN.sym) tabsOnly();
+      Promise.all([fetchDex(c), fetchAux(c)]).then(function(r){
         var d = r[0], aux = r[1];
-        try { localStorage.setItem(dexKey(), JSON.stringify(d)); } catch(e){}
-        histPush(d, aux);
-        LAST = {d:d, aux:aux, stale:false};
-        paint();
+        try { localStorage.setItem(dexKey(c), JSON.stringify(d)); } catch(e){}
+        try { localStorage.setItem('jellyt.aux.v1.' + c.mint, JSON.stringify({at:Date.now(), aux:aux})); } catch(e){}
+        histPush(c, d, aux);
+        STATE[c.sym] = {d:d, aux:aux, stale:false};
+        LOADING[c.sym] = false;
+        if (c.sym === COIN.sym) paint();
       }).catch(function(){
-        var g = lastGood();
-        if (g) {
-          LAST = {d:g, aux:null, stale:true};
-          paint();
-          slot.setAttribute('data-watch-err','stale');
-        } else {
-          LAST = {d:null, aux:null, stale:false};
-          slot.innerHTML = '<section><h2>المراقبة <span class="hint">'+esc(COIN.sym)+' · شموع مقفولة</span></h2>' + coinTabs() + watchWaitingCard(null) + '</section>';
-          slot.setAttribute('data-watch-err','fetch');
-        }
+        LOADING[c.sym] = false;
+        var st = STATE[c.sym];
+        if (st && st.d) { st.stale = true; if (c.sym === COIN.sym) paint(); }
+        else { delete STATE[c.sym]; if (c.sym === COIN.sym) paint(); }
       });
     }
+
     slot.onclick = function(ev){
       var t = ev.target;
       while (t && t !== slot && !(t.getAttribute && (t.getAttribute('data-coin') || t.getAttribute('data-frame')))) t = t.parentNode;
       if (t && t !== slot && t.getAttribute && t.getAttribute('data-coin')) {
         var sym = t.getAttribute('data-coin');
-        if (sym === COIN.sym || !setCoin(sym)) return;
-        LAST = {d:null, aux:null, stale:false};   // nothing from the other coin may survive the switch
-        slot.innerHTML = '<section><h2>المراقبة <span class="hint">'+esc(COIN.sym)+' · شموع مقفولة</span></h2>' + coinTabs() + '<div class="na">بيحمّل…</div></section>';
-        draw();
+        if (sym === COIN.sym) return;
+        if (!setCoin(sym)) return;
+        paint();            // the other coin's own state shows at once, or «مستني بيانات» only if it has never loaded
+        refresh(COIN);      // then the new coin catches up in the background
         return;
       }
       var el = ev.target;
       while (el && el !== slot && !(el.getAttribute && el.getAttribute('data-frame'))) el = el.parentNode;
       if (!el || el === slot || !el.getAttribute) return;
       var k = el.getAttribute('data-frame');
-      if (!k || k === ACTIVE_FRAME) return;
-      ACTIVE_FRAME = k;
-      try { localStorage.setItem(FRAME_KEY, k); } catch(e){}
+      if (!k || k === frameOf(COIN)) return;
+      setFrame(COIN, k);
       paint();
     };
-    draw();
-    setInterval(draw, 60000);
+
+    paint();                 // instant: stored numbers first, loader only when the coin has none
+    refresh(COIN);
+    setInterval(function(){ refresh(COIN); }, 60000);
   }
   function render(d){
     if (!d || d.ok === false) { fail(); return; }
