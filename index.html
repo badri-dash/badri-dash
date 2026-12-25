@@ -668,7 +668,6 @@ var MAX_ROWS = 5;
   ];
   // 5m is the default every time the page opens; a frame picked while the page is open stays for that visit.
   var ACTIVE_FRAME = '5m';
-  var CANDLE_CACHE = {at:0, byFrame:{}};
   var CANDLE_SRC = 'live';   // 'cache' when this render reused the stored copy instead of asking Gecko again
   var CANDLE_LS = 'jellyt.candles.v1';
   var POOL_LS = 'jellyt.pool.v1';
@@ -713,12 +712,24 @@ var MAX_ROWS = 5;
     var nowSec = Date.now()/1000;
     return list.filter(function(c){ return (Number(c.t) + ms/1000) <= nowSec; });
   }
+  function candlePick(store){
+    var by = {};
+    FRAMES.forEach(function(f){
+      var e = store.frames[f.k];
+      by[f.k] = (e && e.list && e.list.length) ? e.list : null;
+    });
+    return by;
+  }
   function fetchCandles(){
     var now = Date.now();
-    if (CANDLE_CACHE.at && (now - CANDLE_CACHE.at) < 300000) { CANDLE_SRC = 'cache'; return Promise.resolve(CANDLE_CACHE.byFrame); }
-    var stored = lsGet(CANDLE_LS);
-    if (stored && stored.byFrame && (now - stored.at) < 300000) { CANDLE_CACHE = {at: stored.at, byFrame: stored.byFrame}; CANDLE_SRC = 'cache'; return Promise.resolve(stored.byFrame); }
-    var old = (stored && stored.byFrame) ? stored : null;
+    var store = lsGet(CANDLE_LS);
+    if (!store || !store.frames) store = {frames:{}};
+    // a frame is fresh on its own clock, so one failed frame can never pin another one to «—»
+    var need = FRAMES.filter(function(f){
+      var e = store.frames[f.k];
+      return !(e && e.list && e.list.length && (now - e.at) < 300000);
+    });
+    if (!need.length) { CANDLE_SRC = 'cache'; return Promise.resolve(candlePick(store)); }
     function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
     function ohlcvOnce(f){
       return fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR + '/ohlcv/' + f.path, {cache:'no-store'})
@@ -739,24 +750,19 @@ var MAX_ROWS = 5;
         });
       }).catch(function(){ return null; });
     }
-    var res = [];
+    CANDLE_SRC = 'live';
     var chain = Promise.resolve();
-    FRAMES.forEach(function(f, i){
+    need.forEach(function(f){
       chain = chain.then(function(){
-        return ohlcvWithRetry(f).then(function(r){ res[i] = r; return sleep(300); });
+        return ohlcvWithRetry(f).then(function(list){
+          if (list && list.length) store.frames[f.k] = {at: Date.now(), list: list};
+          return sleep(300);
+        });
       });
     });
-    CANDLE_SRC = 'live';
     return chain.then(function(){
-      var by = {};
-      FRAMES.forEach(function(f,i){
-        if (res[i] && res[i].length) by[f.k] = res[i];
-        else if (old && old.byFrame[f.k] && (now - old.at) < 1800000) by[f.k] = old.byFrame[f.k];
-        else by[f.k] = res[i] || null;
-      });
-      CANDLE_CACHE = {at:now, byFrame:by};
-      lsPut(CANDLE_LS, {at:now, byFrame:by});
-      return by;
+      lsPut(CANDLE_LS, store);
+      return candlePick(store);
     });
   }
 
