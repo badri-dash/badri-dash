@@ -441,11 +441,16 @@ var MAX_ROWS = 5;
   }
   function statusOk(st){ return String(st||'').toLowerCase()==='complete'; }
 
-  function watchWaitingCard(w){
+  function watchWaitingCard(w, c){
+    c = (c && c.sym) ? c : null;
+    var sym = c ? String(c.sym) : '';
+    var name = (c && c.name) ? String(c.name) : sym;
+    var title = sym ? coinLink(name && name !== sym ? (sym + ' (' + name + ')') : sym, c) : 'مستني بيانات';
+    var waiting = sym ? ('مستني بيانات ' + esc(sym)) : 'مستني بيانات';
+    var kLabel = sym ? ('الـ k (' + esc(sym) + '·SOL)') : 'الـ k';
     var hint = (w && w.at) ? ('آخر تحديث في الملف: '+(cairoTime(w.at)||'—')) : ('آخر محاولة: '+(cairoTime(new Date().toISOString())||'—'));
     return '<div class="wcard">'
-      + '<div class="wh"><b>'+coinLink('JELLYT (JellyTerminal)', {mint:'FYgaJcuqXyL7RWdpgUHcxc2Lx74hDUyhuvEAAMv8pump'})+'</b>'
-      +   '<span class="chip">مستني بيانات</span></div>'
+      + '<div class="wh"><b>'+title+'</b>'+(sym?'<span class="chip">مستني بيانات</span>':'')+'</div>'
       + '<div class="wp">—</div>'
       + '<div class="wgrid">'
       +   '<div class="wi"><span class="k">تغير العمق ٥د</span><span class="v">—</span></div>'
@@ -453,12 +458,12 @@ var MAX_ROWS = 5;
       +   '<div class="wi"><span class="k">تغير السيولة ٥د</span><span class="v">—</span></div>'
       +   '<div class="wi"><span class="k">السيولة (البولات المتتبعة)</span><span class="v">—</span></div>'
       +   '<div class="wi"><span class="k">تغير الـ k ٥د</span><span class="v">—</span></div>'
-      +   '<div class="wi"><span class="k">الـ k (JELLYT·SOL)</span><span class="v">—</span></div>'
+      +   '<div class="wi"><span class="k">'+kLabel+'</span><span class="v">—</span></div>'
       +   '<div class="wi"><span class="k">نمو المحافظ ٥د</span><span class="v">—</span></div>'
       +   '<div class="wi"><span class="k">الحاملين</span><span class="v">—</span></div>'
       + '</div>'
       + '<div class="wev"><span class="ev warn">البيانات الناقصة</span></div>'
-      + '<div class="wl"><span>مستني بيانات JELLYT · '+esc(hint)+'</span></div>'
+      + '<div class="wl"><span>'+waiting+' · '+esc(hint)+'</span></div>'
       + '</div>';
   }
 
@@ -980,7 +985,7 @@ var MAX_ROWS = 5;
     }
     function paint(){
       var st = stateFor(COIN);
-      if (!st || !st.d) { slot.innerHTML = shell(watchWaitingCard(null)); slot.setAttribute('data-watch-err','fetch'); return; }
+      if (!st || !st.d) { slot.innerHTML = shell(watchWaitingCard(null, COIN)); slot.setAttribute('data-watch-err','fetch'); return; }
       var html;
       try { html = dexCard(COIN, st.d, st.stale, st.aux); }
       catch(err) { slot.innerHTML = shell('<div class="na">خطأ عرض: '+String(err&&err.message||err)+'</div>'); return; }
