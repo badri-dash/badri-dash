@@ -809,7 +809,11 @@ var MAX_ROWS = 5;
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
       +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
-      +   '<span>نوافذ متحركة من المزوّد (٥د/ساعة/٢٤س) · شموع مقفولة: '+FRAMES.map(function(f){ return f.label+' '+(by[f.k]?by[f.k].length:0); }).join(' · ')+' · JELLYT/SOL على PumpSwap</span></div>'
+      +   '<span dir="rtl">شموع مقفولة: '+FRAMES.map(function(f){
+            var lab = f.k === '5m' ? '٥ دقايق' : (f.k === '15m' ? '١٥ دقيقة' : 'ساعة');
+            return '<span dir="rtl" style="unicode-bidi:isolate;white-space:nowrap">'+lab+' '+(by[f.k]?by[f.k].length:0)+'</span>';
+          }).join(' · ')+'</span>'
+      +   '<span dir="rtl">نوافذ متحركة من المزوّد · JELLYT/SOL على PumpSwap</span></div>'
       + '</div>';
   }
   function loadWatch(){
