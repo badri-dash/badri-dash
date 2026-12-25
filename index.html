@@ -669,6 +669,10 @@ var MAX_ROWS = 5;
   // 5m is the default every time the page opens; a frame picked while the page is open stays for that visit.
   var ACTIVE_FRAME = '5m';
   var CANDLE_CACHE = {at:0, byFrame:{}};
+  var CANDLE_LS = 'jellyt.candles.v1';
+  var POOL_LS = 'jellyt.pool.v1';
+  function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
+  function lsPut(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
   // One reading a minute, kept in localStorage under a key that carries the mint: a different token starts empty.
   // Window is capped at the last 90 minutes and 120 rows. Used only for the frames no provider publishes
   // (15m liquidity and holder change). A refresh does not clear it; a stale newest reading does invalidate it.
@@ -711,6 +715,9 @@ var MAX_ROWS = 5;
   function fetchCandles(){
     var now = Date.now();
     if (CANDLE_CACHE.at && (now - CANDLE_CACHE.at) < 300000) return Promise.resolve(CANDLE_CACHE.byFrame);
+    var stored = lsGet(CANDLE_LS);
+    if (stored && stored.byFrame && (now - stored.at) < 300000) { CANDLE_CACHE = {at: stored.at, byFrame: stored.byFrame}; return Promise.resolve(stored.byFrame); }
+    var old = (stored && stored.byFrame) ? stored : null;
     var jobs = FRAMES.map(function(f){
       return fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR + '/ohlcv/' + f.path, {cache:'no-store'})
         .then(function(r){ if (!r.ok) throw new Error('gecko '+r.status); return r.json(); })
@@ -723,8 +730,14 @@ var MAX_ROWS = 5;
         .catch(function(){ return null; });
     });
     return Promise.all(jobs).then(function(res){
-      var by = {}; FRAMES.forEach(function(f,i){ by[f.k] = res[i]; });
+      var by = {};
+      FRAMES.forEach(function(f,i){
+        if (res[i] && res[i].length) by[f.k] = res[i];
+        else if (old && old.byFrame[f.k] && (now - old.at) < 1800000) by[f.k] = old.byFrame[f.k];
+        else by[f.k] = res[i] || null;
+      });
       CANDLE_CACHE = {at:now, byFrame:by};
+      lsPut(CANDLE_LS, {at:now, byFrame:by});
       return by;
     });
   }
@@ -761,10 +774,13 @@ var MAX_ROWS = 5;
       .then(function(r){ if (!r.ok) throw new Error('jup '+r.status); return r.json(); })
       .then(function(a){ var t=(a||[])[0]||{}; return {holders:t.holderCount, s5:t.stats5m||null, s1:t.stats1h||null}; })
       .catch(function(){ return null; });
-    var p = fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR, {cache:'no-store'})
-      .then(function(r){ if (!r.ok) throw new Error('gecko pool '+r.status); return r.json(); })
-      .then(function(o){ var a=((o||{}).data||{}).attributes||{}; return {tx:a.transactions||null, vol:a.volume_usd||null}; })
-      .catch(function(){ return null; });
+    var poolStored = lsGet(POOL_LS);
+    var p = (poolStored && (Date.now() - poolStored.at) < 60000)
+      ? Promise.resolve(poolStored.v)
+      : fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + DEX_PAIR, {cache:'no-store'})
+          .then(function(r){ if (!r.ok) throw new Error('gecko pool '+r.status); return r.json(); })
+          .then(function(o){ var a=((o||{}).data||{}).attributes||{}; var v={tx:a.transactions||null, vol:a.volume_usd||null}; lsPut(POOL_LS, {at:Date.now(), v:v}); return v; })
+          .catch(function(){ return poolStored ? poolStored.v : null; });
     var k = fetchWorker('/k.json');
     var kol = fetchWorker('/kol.json');
     return Promise.all([j, fetchCandles(), p, k, kol]).then(function(r){ return {jup:r[0], candles:r[1], pool:r[2], k:r[3], kol:r[4]}; });
