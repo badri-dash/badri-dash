@@ -669,32 +669,39 @@ var MAX_ROWS = 5;
   // 5m is the default every time the page opens; a frame picked while the page is open stays for that visit.
   var ACTIVE_FRAME = '5m';
   var CANDLE_CACHE = {at:0, byFrame:{}};
-  var HIST_KEY = 'jellyt.hist.v1';
-  // One reading a minute while the page is open. Only used for the frames a provider does not publish
-  // (15m liquidity and holder change); every value taken from here is labelled «مقيس» with its real span.
-  function histLoad(){ try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch(e){ return []; } }
+  // One reading a minute, kept in localStorage under a key that carries the mint: a different token starts empty.
+  // Window is capped at the last 90 minutes and 120 rows. Used only for the frames no provider publishes
+  // (15m liquidity and holder change). A refresh does not clear it; a stale newest reading does invalidate it.
+  var HIST_KEY = 'jellyt.hist.v1.' + DEX_MINT;
+  var HIST_WINDOW_MS = 90*60000, HIST_MAX_ROWS = 120, HIST_FRESH_MS = 180000;
+  function histLoad(){ try { var h = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(h) ? h : []; } catch(e){ return []; } }
   function histPush(d, aux){
     try {
       var h = histLoad(), now = Date.now();
       var row = {at:now, liq:(d && d.liq!=null?Number(d.liq):null), holders:(aux && aux.jup && aux.jup.holders!=null?Number(aux.jup.holders):null)};
       var last = h.length ? h[h.length-1] : null;
       if (last && (now - last.at) < 45000) h[h.length-1] = row; else h.push(row);
-      h = h.filter(function(x){ return (now - x.at) <= 6*3600*1000; });
-      localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-400)));
+      h = h.filter(function(x){ return (now - x.at) <= HIST_WINDOW_MS; });
+      localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-HIST_MAX_ROWS)));
     } catch(e){}
   }
   function histDelta(minutes){
     var h = histLoad();
     if (h.length < 2) return null;
-    var now = Date.now(), target = now - minutes*60000, best = null;
+    var now = Date.now();
+    var newest = h[h.length-1];
+    // the current side of the comparison has to be a fresh reading, otherwise an old pair of readings
+    // would be presented as a change that is happening now
+    if (!newest || (now - newest.at) > HIST_FRESH_MS) return null;
+    var target = now - minutes*60000, best = null;
     for (var i=0;i<h.length;i++){ if (best===null || Math.abs(h[i].at-target) < Math.abs(best.at-target)) best = h[i]; }
     if (!best) return null;
     var ageMin = (now - best.at)/60000;
     if (ageMin < minutes - 1 || ageMin > minutes*1.7) return null;
-    var last = h[h.length-1];
+    if ((now - best.at) > 60*60000) return null;            // never base a change on a reading older than an hour
     var pc = function(a,b){ return (a!=null && b!=null && Number(b)>0) ? (Number(a)-Number(b))/Number(b)*100 : null; };
-    return {min: Math.round(ageMin), liq: pc(last.liq, best.liq), holders: pc(last.holders, best.holders),
-            holdersAbs: (last.holders!=null && best.holders!=null) ? (Number(last.holders)-Number(best.holders)) : null};
+    return {min: Math.round(ageMin), liq: pc(newest.liq, best.liq), holders: pc(newest.holders, best.holders),
+            holdersAbs: (newest.holders!=null && best.holders!=null) ? (Number(newest.holders)-Number(best.holders)) : null};
   }
   var LAST = {d:null, aux:null, stale:false};
   function closedOnly(list, ms){
@@ -807,7 +814,7 @@ var MAX_ROWS = 5;
       + spark
       + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal)'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
-      +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش</span>':'')+'</div>'
+      +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش (القراءات محفوظة في المتصفح، الريفريش مش بيصفّرها)</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
       +   '<span dir="rtl">شموع مقفولة: '+FRAMES.map(function(f){
             var lab = f.k === '5m' ? '٥ دقايق' : (f.k === '15m' ? '١٥ دقيقة' : 'ساعة');
