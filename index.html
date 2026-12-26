@@ -860,10 +860,16 @@ var MAX_ROWS = 5;
     // Gecko publishes counts and unique buyers per window (m5/m15/m30/h1/...), but volume only as a total.
     var gk = frame.k === '5m' ? 'm5' : (frame.k === '15m' ? 'm15' : 'h1');
     var gtx = (aux && aux.pool && aux.pool.tx) ? (aux.pool.tx[gk] || null) : null;
-    var jvol = jst ? (Number(jst.buyVolume)||0) + (Number(jst.sellVolume)||0) : null;
-    var vr = (jst && Number(jst.sellVolume) > 0) ? (Number(jst.buyVolume)/Number(jst.sellVolume)) : null;
-    var vrTxt = vr != null ? ('×' + vr.toFixed(2)) : 'غير متاح';
-    var buyShare = (jst && jvol > 0) ? (Number(jst.buyVolume)/jvol*100) : null;
+    var buyVol = (jst && jst.buyVolume != null && jst.buyVolume !== '') ? Number(jst.buyVolume) : null;
+    var sellVol = (jst && jst.sellVolume != null && jst.sellVolume !== '') ? Number(jst.sellVolume) : null;
+    var volumesOk = buyVol != null && isFinite(buyVol) && sellVol != null && isFinite(sellVol);
+    var jvol = volumesOk ? (buyVol + sellVol) : null;
+    var vr = (volumesOk && sellVol > 0) ? (buyVol / sellVol) : null;
+    var buyShare = (volumesOk && jvol > 0) ? (buyVol / jvol * 100) : null;
+    var vrTxt = (vr != null && isFinite(vr)) ? ('×' + vr.toFixed(2))
+      : '— (غير متاح ' + (volumesOk ? 'عند صفر حجم البيع' : 'من المصدر') + ')';
+    var buyShareTxt = (buyShare != null && isFinite(buyShare)) ? ('شراء ' + Math.round(buyShare) + '%')
+      : ('شراء — (غير متاح ' + (volumesOk ? 'عند صفر إجمالي الفوليوم' : 'من المصدر') + ')');
     var buyersTxt = gtx && gtx.buyers != null ? ints(gtx.buyers) : '—';
     var holdersNow = (aux && aux.jup && aux.jup.holders != null) ? Number(aux.jup.holders) : null;
     var winMin = frame.k === '5m' ? 5 : (frame.k === '15m' ? 15 : 60);
@@ -902,7 +908,7 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">الحاملين</span><span class="v">'+(aux&&aux.jup&&aux.jup.holders!=null?ints(aux.jup.holders):'—')+'</span></div>'
       + '<div class="wi"><span class="k">تغيّر الحاملين '+fl+' '+basis+'</span><span class="v">'+pct2(holdChg)+holdAbs+'</span></div>'
       + '<div class="wi"><span class="k">سرعة نمو الحاملين '+fl+' '+rateBasis+'</span><span class="v">'+rateTxt+'</span></div>'
-      + '<div class="wi"><span class="k">نسبة فوليوم الشراء/البيع '+fl+'</span><span class="v">'+vrTxt+(buyShare!=null?(' · شراء '+Math.round(buyShare)+'%'):'')+'</span></div>'
+      + '<div class="wi"><span class="k">نسبة فوليوم الشراء/البيع '+fl+'</span><span class="v">'+vrTxt+' · '+buyShareTxt+'</span></div>'
       + '<div class="wi"><span class="k">مشترين فريدين '+fl+'</span><span class="v">'+buyersTxt+'</span></div>'
       + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
       + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
