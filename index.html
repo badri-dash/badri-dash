@@ -937,7 +937,7 @@ var MAX_ROWS = 5;
       + spark
       + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal'+(CANDLE_SRC==='cache'?' · كاش ٥ د':'')+')'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
       + '<div class="wl"><span>k: '+kNote+'</span>'
-      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · غطّى '+(kw&&kw.covered_minutes!=null?(ar(kw.covered_minutes)+' دقيقة من آخر ساعة'):'—')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'—')):'')+'</span></div>'
+      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · غطّى '+(kw&&kw.covered_minutes!=null?(ar(kw.covered_minutes)+' دقيقة من آخر ساعة'):'— (غير متاح من فيد OKX)')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'— (غير متاح من فيد OKX)')):'')+'</span></div>'
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
       +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش (القراءات محفوظة في المتصفح، الريفريش مش بيصفّرها)</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
