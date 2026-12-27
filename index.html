@@ -1327,11 +1327,24 @@ var MAX_ROWS = 5;
     }
     return null;
   }
+  // نفس العملة ممكن تكون اتقفلت أكتر من مرة؛ بناخد أحدث صف عنده قمة حقيقية،
+  // لأن بعض الصفوف peak_px فيها null بعد ما القمة الغلط اتشالت من الشيت.
+  function closedPeakRow(c){
+    if (!SNAP || !Array.isArray(SNAP.closed)) return null;
+    for (var i=0;i<SNAP.closed.length;i++){
+      var x = SNAP.closed[i];
+      if (!x) continue;
+      if (!((x.mint && String(x.mint) === c.mint) || (x.sym && String(x.sym) === c.sym))) continue;
+      var v = nz(x.peak_px);
+      if (v != null && v > 0) return x;
+    }
+    return null;
+  }
   // القمة: من صف الصفقة المقفولة لو الرقم متسق مع السوق، وإلا من شمعات الساعة (٤٨ ساعة).
   // فيه صفوف في الشيت peak_px بتاعها غلط بوحدات تانية (مثال حقيقي: قمة ١.٨٣٨ وخروج ٠.٠٠٠٥٥)،
   // فبنرفض أي قمة بعيدة أكتر من ٣ أضعاف أعلى سعر في آخر ٤٨ ساعة.
   function peakOf(c, x){
-    var cl = closedFor(c);
+    var cl = closedPeakRow(c);
     var cp = cl ? nz(cl.peak_px) : null;
     var hp = null, h = x && x.hourly;
     if (Array.isArray(h) && h.length){
@@ -1378,10 +1391,28 @@ var MAX_ROWS = 5;
        var v = s5 ? nz(s5.liquidityChange) : null;
        return v == null ? null : {on: v >= 1, txt: pct1(v)};
      }},
-    {k:'kol', short:'KOL رجع', label:'محفظة KOL اشترت في آخر ساعة',
+    {k:'kol', short:'KOL رجع', label:'محفظة KOL اشترت تاني بعد ما باعت',
      get:function(c,x){
        var o = (x.aux && x.aux.kol && x.aux.kol.ok) ? x.aux.kol : null;
-       if (!o || !o.buys) return null;
+       if (!o) return null;
+       if (Array.isArray(o.trades) && o.trades.length){
+         var lastSell = {};
+         o.trades.forEach(function(t){
+           var w = t && t.wallet, at = t ? Date.parse(t.at) : NaN;
+           if (!w || isNaN(at)) return;
+           if (t.side === 'sell' && (!lastSell[w] || at > lastSell[w])) lastSell[w] = at;
+         });
+         var re = 0, seen = {};
+         o.trades.forEach(function(t){
+           var w = t && t.wallet, at = t ? Date.parse(t.at) : NaN;
+           if (!w || isNaN(at) || seen[w]) return;
+           if (t.side === 'buy' && lastSell[w] && at > lastSell[w]) { re++; seen[w] = 1; }
+         });
+         if (re > 0) return {on:true, txt: arNum(re) + ' محفظة اشترت بعد خروجها'};
+         var bw = (o.buys && o.buys.wallets) || 0;
+         return {on: bw >= 1, txt: arNum(bw) + ' محفظة اشترت (من غير خروج سابق)'};
+       }
+       if (!o.buys) return null;
        var v = nz(o.buys.wallets);
        return v == null ? null : {on: v >= 1, txt: arNum(v) + ' محفظة'};
      }},
