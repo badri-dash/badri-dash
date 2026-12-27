@@ -129,7 +129,11 @@
   .score.p2{margin-top:10px}
   .score.p2.hi{border-color:rgba(49,196,106,.45);background:rgba(49,196,106,.07)}
   .score.p2 .schead b{color:var(--dim);font-weight:600}
-  .wlrow.hi{background:rgba(49,196,106,.08);border-radius:8px}
+  .wlrow.hi{background:rgba(49,196,106,.09);border:1px solid rgba(49,196,106,.35);border-radius:8px}
+  .hotdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#31c46a;box-shadow:0 0 0 3px rgba(49,196,106,.18),0 0 10px 2px rgba(49,196,106,.7);margin-inline-end:6px;vertical-align:middle;animation:hotpulse 1.7s ease-in-out infinite}
+  @keyframes hotpulse{0%,100%{box-shadow:0 0 0 3px rgba(49,196,106,.16),0 0 8px 1px rgba(49,196,106,.55)}50%{box-shadow:0 0 0 5px rgba(49,196,106,.10),0 0 15px 3px rgba(49,196,106,.9)}}
+  .ctab.hot{opacity:1;border-color:rgba(49,196,106,.5);color:var(--pos)}
+  .ctab .hotdot{width:6px;height:6px;margin-inline-end:4px}
   .wlrow.was{background:rgba(224,166,58,.08);border-radius:8px}
   .condbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
   .condbox h2{font-size:12px;font-weight:600;color:var(--dim);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
@@ -1111,9 +1115,10 @@ var MAX_ROWS = 5;
     return {list:list, met:met};
   }
 
-  /* ===== درجة القرب: ١٠ شروط، كل شرط بنقطة =====
+  /* ===== درجة القرب: ٩ شروط، كل شرط بنقطة =====
      بتتحسب من أول وجديد مع كل تحديث، من نوافذ متحركة (KOL = ٦٠ دقيقة، المشترين = ٥ دقايق)،
-     فممكن تطلع وتنزل. اللي مش متاح من المصدر بيتحسب «؟» ومش بيتحسب نقطة. */
+     فممكن تطلع وتنزل. اللي مش متاح من المصدر بيتحسب «؟» ومش بيتحسب نقطة.
+     عمر العملة مبقى شرط ولا نقطة (كان بيخصم نقطة من كل عملة قديمة) — بقى معلومة على الكارت بس. */
   var SNAP = null;   // آخر snapshot (فيه تقييم القصة)
   var SCORE_KEY = 'jellyt.score.v1.';
   function poolCreated(x){ return (x && x.aux && x.aux.pool) ? x.aux.pool.created : null; }
@@ -1133,8 +1138,6 @@ var MAX_ROWS = 5;
     return null;
   }
   var CRITERIA = [
-    {k:'age', short:'العمر', label:'العمر ≤ ٢٤ ساعة',
-     get:function(c,x){ var h = ageHours(x); return h == null ? null : {on: h <= 24, txt: arNum(Math.round(h)) + ' ساعة'}; }},
     {k:'capmax', short:'الكاب', label:'الماركت كاب ≤ ٥ مليون',
      get:function(c,x){ var v = x.d ? nz(x.d.mcap) : null; return v == null ? null : {on: v <= 5e6, txt: money2(v)}; }},
     {k:'capmin', short:'فوق ٥٠K', label:'الماركت كاب ≥ ٥٠ ألف',
@@ -1196,11 +1199,19 @@ var MAX_ROWS = 5;
       if (r && r.on) pts++;
       items.push({k:k.k, short:k.short, label:k.label, on: !!(r && r.on), unknown: r == null, txt: (r && r.txt) || ''});
     });
-    return {pts:pts, items:items, unknown:unknown};
+    return {pts:pts, items:items, unknown:unknown, of:CRITERIA.length};
   }
+  var ENTRY_OF = CRITERIA.length;   // ٩
+  var HIT = 7;                      // حد الإبراز: أي درجة توصل ٧ تلفت النظر
   function scoreStore(c){
-    try { var o = JSON.parse(localStorage.getItem(SCORE_KEY + c.mint) || 'null'); if (o && Array.isArray(o.h)) return o; } catch(e){}
-    return {h:[]};
+    try {
+      var o = JSON.parse(localStorage.getItem(SCORE_KEY + c.mint) || 'null');
+      if (o && Array.isArray(o.h)) {
+        if (o.of !== ENTRY_OF) return {h:[], of:ENTRY_OF};   // مقياس قديم: نبدأ التاريخ من جديد
+        return o;
+      }
+    } catch(e){}
+    return {h:[], of:ENTRY_OF};
   }
   // بنسجل الدرجة كل دقيقة تقريبًا: منها بنعرف اتجاهها (فوق/تحت) وامتى وصلت ٨
   function scoreNote(c, pts){
@@ -1209,7 +1220,8 @@ var MAX_ROWS = 5;
     if (!last || (now - last.t) > 50000) o.h.push({t:now, p:pts});
     else o.h[o.h.length-1] = {t:last.t, p:pts};
     o.h = o.h.filter(function(x){ return (now - x.t) <= 6*3600*1000; }).slice(-60);
-    if (pts >= 8) { if (!o.hitAt) o.hitAt = now; o.droppedAt = null; }
+    o.of = ENTRY_OF;
+    if (pts >= HIT) { if (!o.hitAt) o.hitAt = now; o.droppedAt = null; }
     else if (o.hitAt && !o.droppedAt) o.droppedAt = now;
     try { localStorage.setItem(SCORE_KEY + c.mint, JSON.stringify(o)); } catch(e){}
     return o;
@@ -1490,14 +1502,21 @@ var MAX_ROWS = 5;
 
     // الترتيب بالدرجة: العملة اللي عدّت ٨ بتطلع أول القايمة والتابات
     function ordered(){
-      var arr = COINS.map(function(c, i){ return {c:c, i:i, s:scoreOf(c)}; });
-      arr.sort(function(a,b){ return (b.s.pts - a.s.pts) || (a.i - b.i); });
+      var arr = COINS.map(function(c, i){
+        var sc = scoreOf(c), st = stateFor(c) || {};
+        var p = pumpFor(c, st);
+        return {c:c, i:i, s:sc, p:p, hot: (sc.pts >= HIT || p.pts >= HIT)};
+      });
+      arr.sort(function(a,b){
+        if (a.hot !== b.hot) return a.hot ? -1 : 1;
+        return (b.s.pts - a.s.pts) || (b.p.pts - a.p.pts) || (a.i - b.i);
+      });
       return arr;
     }
     function tabsHTML(){
       return '<div class="ctabs">' + ordered().map(function(o){
         var c = o.c, on = c.mint === COIN.mint, busy = !!LOADING[c.mint];
-        return '<button class="ctab' + (on?' on':'') + '" data-coin="' + esc(c.mint) + '">' + esc(c.sym) + (busy?'<i class="cdot"></i>':'') + '</button>';
+        return '<button class="ctab' + (on?' on':'') + (o.hot?' hot':'') + '" data-coin="' + esc(c.mint) + '">' + (o.hot?'<i class="hotdot"></i>':'') + esc(c.sym) + (busy?'<i class="cdot"></i>':'') + '</button>';
       }).join('') + '</div>';
     }
     function rowsHTML(){
@@ -1506,17 +1525,20 @@ var MAX_ROWS = 5;
         var c = o.c, st = stateFor(c), d = st && st.d, on = c.mint === COIN.mint;
         var e = condEval(c, st || {});
         var hist = scoreNote(c, o.s.pts);
-        if (o.s.pts >= 8) logCross(c, 'entry', o.s.pts, 10);
-        var wasHigh = !!(hist.hitAt && o.s.pts < 8);
-        var cls = o.s.pts >= 8 ? ' hi' : (wasHigh ? ' was' : '');
-        var badge = '<span class="scb ' + (o.s.pts >= 8 ? 'hi' : (wasHigh ? 'was' : 'lo')) + '">' + arNum(o.s.pts) + '/١٠</span> ';
+        if (o.s.pts >= HIT) logCross(c, 'entry', o.s.pts, ENTRY_OF);
+        if (o.p.pts >= HIT) logCross(c, 'pump', o.p.pts, o.p.of);
+        var wasHigh = !!(hist.hitAt && o.s.pts < HIT);
+        var cls = o.hot ? ' hi' : (wasHigh ? ' was' : '');
+        var dot = o.hot ? '<i class="hotdot"></i>' : '';
+        var badge = '<span class="scb ' + (o.s.pts >= HIT ? 'hi' : (wasHigh ? 'was' : 'lo')) + '">' + arNum(o.s.pts) + '/' + arNum(ENTRY_OF) + '</span> ';
+        var pbadge = (o.p.pts >= HIT) ? ('<span class="scb hi">صعود ' + arNum(o.p.pts) + '/' + arNum(o.p.of) + '</span> ') : '';
         var extra = e.met.length ? ('<span class="chip neg">' + arNum(e.met.length) + ' شرط</span> ') : '';
         var sub = d ? (pxTxt(d.price) + ' · ٢٤س ' + pct1(d.chg ? d.chg.h24 : null) + ' · ١س ' + pct1(d.chg ? d.chg.h1 : null)) : 'لسه مفيش قراءة';
         var ah = ageHours(st);
         var oldc = (ah != null && ah > 24) ? ('<span class="agec">أقدم من ٢٤س</span>') : '';
         return '<div class="row col wlrow' + (on?' on':'') + cls + '" data-coin="' + esc(c.mint) + '">'
-          + '<div class="l"><b>' + esc(c.sym) + '</b>' + oldc + '<span>' + esc(sub) + '</span></div>'
-          + '<div class="r">' + extra + badge + '<span class="dim">' + (d ? money2(d.mcap) : '—') + '</span></div></div>';
+          + '<div class="l"><b>' + dot + esc(c.sym) + '</b>' + oldc + '<span>' + esc(sub) + '</span></div>'
+          + '<div class="r">' + extra + pbadge + badge + '<span class="dim">' + (d ? money2(d.mcap) : '—') + '</span></div></div>';
       }).join('');
     }
     function logHTML(){
@@ -1532,8 +1554,8 @@ var MAX_ROWS = 5;
     function pumpHTML(){
       var st = stateFor(COIN) || {};
       var p = pumpFor(COIN, st);
-      var cls = p.pts >= 7 ? 'hi' : '';
-      if (p.pts >= 7) logCross(COIN, 'pump', p.pts, p.of);
+      var cls = p.pts >= HIT ? 'hi' : '';
+      if (p.pts >= HIT) logCross(COIN, 'pump', p.pts, p.of);
       var chips = p.items.map(function(it){
         var t = it.unknown ? '؟' : (it.on ? '✓' : '✕');
         return '<span class="scchip' + (it.on ? ' on' : '') + (it.unknown ? ' unk' : '') + '" title="' + esc(it.label + (it.txt ? ' — ' + it.txt : '')) + '">' + t + ' ' + esc(it.short) + '</span>';
@@ -1542,24 +1564,24 @@ var MAX_ROWS = 5;
       var missTxt = miss.length ? (' · ناقص: ' + miss.slice(0, 4).join(' · ') + (miss.length > 4 ? (' · و' + arNum(miss.length - 4)) : '')) : '';
       return '<div class="score p2 ' + cls + '"><div class="schead"><b>استعداد الصعود التاني</b><span class="scpts">' + arNum(p.pts) + '<small>/' + arNum(p.of) + '</small></span></div>'
         + '<div class="scchips">' + chips + '</div>'
-        + '<div class="scnote">' + esc(p.pts >= 7 ? 'قريبة من إشارة صعود تاني' : 'لسه مكملش شروط الصعود التاني') + esc(missTxt) + '</div></div>';
+        + '<div class="scnote">' + esc(p.pts >= HIT ? ('وصلت ' + arNum(HIT) + ' من ' + arNum(p.of) + ' — عينك عليها') : 'لسه مكملش شروط الصعود التاني') + esc(missTxt) + '</div></div>';
     }
     function scoreHTML(){
       var s = scoreOf(COIN), o = scoreNote(COIN, s.pts);
       var tr = trendOf(o, s.pts);
-      var cls = s.pts >= 8 ? 'hi' : (o.hitAt ? 'was' : 'lo');
+      var cls = s.pts >= HIT ? 'hi' : (o.hitAt ? 'was' : 'lo');
       var chips = s.items.map(function(it){
         var t = it.unknown ? '؟' : (it.on ? '✓' : '✕');
         return '<span class="scchip' + (it.on ? ' on' : '') + (it.unknown ? ' unk' : '') + '" title="' + esc(it.label + (it.txt ? ' — ' + it.txt : '')) + '">' + t + ' ' + esc(it.short) + '</span>';
       }).join('');
       var note;
       var mins = o.hitAt ? Math.round((Date.now() - o.hitAt) / 60000) : null;
-      if (s.pts >= 8) note = 'وصل ٨/١٠ ' + (mins != null ? ('من ' + arNum(mins) + ' دقيقة') : 'دلوقتي');
-      else if (o.hitAt) note = 'كان وصل ٨/١٠ من ' + arNum(mins) + ' دقيقة، ونزل';
-      else note = 'مش وصل ٨ لسه';
+      if (s.pts >= HIT) note = 'وصل ' + arNum(HIT) + '/' + arNum(ENTRY_OF) + ' ' + (mins != null ? ('من ' + arNum(mins) + ' دقيقة') : 'دلوقتي');
+      else if (o.hitAt) note = 'كان وصل ' + arNum(HIT) + '/' + arNum(ENTRY_OF) + ' من ' + arNum(mins) + ' دقيقة، ونزل';
+      else note = 'مش وصل ' + arNum(HIT) + ' لسه';
       var miss = s.items.filter(function(it){ return !it.on && !it.unknown; }).map(function(it){ return it.short + (it.txt ? (' (' + it.txt + ')') : ''); });
       var missTxt = miss.length ? (' · ناقص: ' + miss.slice(0, 4).join(' · ') + (miss.length > 4 ? (' · و' + arNum(miss.length - 4)) : '')) : '';
-      return '<div class="score ' + cls + '"><div class="schead"><b>درجة الدخول الأولى</b><span class="scpts">' + arNum(s.pts) + '<small>/١٠</small> ' + tr + '</span></div>'
+      return '<div class="score ' + cls + '"><div class="schead"><b>درجة الدخول الأولى</b><span class="scpts">' + arNum(s.pts) + '<small>/' + arNum(ENTRY_OF) + '</small> ' + tr + '</span></div>'
         + '<div class="scchips">' + chips + '</div>'
         + '<div class="scnote">' + esc(note) + esc(missTxt) + '</div></div>'
         + pumpHTML();
