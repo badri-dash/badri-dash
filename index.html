@@ -123,6 +123,7 @@
   .scb{font-size:10.5px;border:1px solid var(--line);border-radius:99px;padding:1px 7px;color:var(--dim)}
   .scb.hi{color:var(--pos);border-color:rgba(49,196,106,.4);font-weight:700}
   .scb.was{color:var(--warn);border-color:rgba(224,166,58,.4);font-weight:700}
+  .agechip{display:inline-block;font-size:11px;color:var(--warn);border:1px solid rgba(224,166,58,.4);background:rgba(224,166,58,.08);border-radius:99px;padding:2px 9px;margin:8px 0 0}
   .score.p2{margin-top:10px}
   .score.p2.hi{border-color:rgba(49,196,106,.45);background:rgba(49,196,106,.07)}
   .score.p2 .schead b{color:var(--dim);font-weight:600}
@@ -1589,8 +1590,10 @@ var MAX_ROWS = 5;
     function cardHTML(){
       var st = stateFor(COIN);
       if (!st || !st.d) { slot.setAttribute('data-watch-err','fetch'); return watchWaitingCard(null, COIN); }
+      var age = ageHours(st);
+      var badge = (age != null && age > 24) ? ('<div class="agechip">أقدم من ٢٤ ساعة · ' + arNum(Math.round(age)) + ' ساعة</div>') : '';
       var html;
-      try { html = dexCard(COIN, st.d, st.stale, st.aux); }
+      try { html = badge + dexCard(COIN, st.d, st.stale, st.aux); }
       catch(err) { return '<div class="na">خطأ عرض: ' + esc(String(err && err.message || err)) + '</div>'; }
       slot.removeAttribute('data-watch-err');
       if (st.stale) slot.setAttribute('data-watch-err','stale');
@@ -1711,18 +1714,6 @@ var MAX_ROWS = 5;
           changed = true;
         });
         if (changed) paintData();
-        // عملة اتضافت باللزق وعمرها عدّى ٢٤ ساعة تتشال لوحدها، عشان القايمة متتخنش بعملات ميتة
-        var dead = list.filter(function(c){ return c.src !== 'seed' && (function(h){ return h != null && h > 24; })(ageHours(STATE[c.mint] || {})); });
-        if (dead.length && COINS.length > dead.length){
-          dead.forEach(function(c){ delete STATE[c.mint]; delete LOADING[c.mint]; });
-          COINS = COINS.filter(function(c){ return dead.indexOf(c) < 0; });
-          wlSave();
-          var wasSel = dead.some(function(c){ return c.mint === COIN.mint; });
-          if (wasSel) { COIN = COINS[0]; setCoin(COIN.mint); }
-          paintAll();
-          say2('اتشالت تلقائيًا (عدّت ٢٤ ساعة): ' + dead.map(function(c){ return c.sym; }).join(' · '));
-          if (wasSel) refresh(COIN);
-        }
       }).catch(function(){});
       rotateAux();
     }
