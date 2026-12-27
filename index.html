@@ -1730,9 +1730,11 @@ var MAX_ROWS = 5;
       renderAddForm();
     }
 
+    // لو نداء اتعلّق (مفيش رد ولا خطأ) بنفكّه بعد ٢٠ ثانية بدل ما الكارت يقفل للأبد
+    var LOADING_AT = {};
     function refresh(c){
       if (!c || LOADING[c.mint]) return;
-      LOADING[c.mint] = true;
+      LOADING[c.mint] = true; LOADING_AT[c.mint] = Date.now();
       var tb = document.getElementById('wltabs'); if (tb) tb.innerHTML = tabsHTML();
       Promise.all([fetchDex(c), fetchAux(c), fetchHourly(c)]).then(function(r){
         var d = r[0], aux = r[1], hourly = r[2];
@@ -1740,16 +1742,16 @@ var MAX_ROWS = 5;
         try { localStorage.setItem('jellyt.aux.v1.' + c.mint, JSON.stringify({at:Date.now(), aux:aux})); } catch(e){}
         histPush(c, d, aux);
         STATE[c.mint] = {d:d, aux:aux, hourly:hourly, stale:false};
-        LOADING[c.mint] = false;
+        LOADING[c.mint] = false; delete LOADING_AT[c.mint];
         if (c.mint === COIN.mint) paintData();
       }).catch(function(){
-        LOADING[c.mint] = false;
+        LOADING[c.mint] = false; delete LOADING_AT[c.mint];
         var st = STATE[c.mint];
         if (st && st.d) { st.stale = true; } else { delete STATE[c.mint]; }
         if (c.mint === COIN.mint) paintData();
       });
     }
-    var AUX_BUSY = {};
+    var AUX_BUSY = {}, AUX_AT = {};
     // بيانات الحاملين والمؤثرين محتاجة نداء لكل عملة: واحدة كل دورة بالدور، الأقدم الأول
     // كل العملات بتتحدث في نفس الدورة (كل دقيقة)، مش واحدة بالدور: الأسعار والكاب في نداء واحد مجمّع،
     // وكل عملة بتاخد نداء صغير لحالها للحاملين والمؤثرين وعمر البول. اللي اتحدّث في آخر ٥٥ ثانية بيتخطى.
@@ -1766,17 +1768,19 @@ var MAX_ROWS = 5;
       cands.forEach(function(c){
         var at = auxAt(c);
         if (at != null && (Date.now() - at) < 55000) return;
-        AUX_BUSY[c.mint] = true;
+        AUX_BUSY[c.mint] = true; AUX_AT[c.mint] = Date.now();
         fetchAuxLight(c).then(function(aux){
           try { localStorage.setItem('jellyt.aux.v1.' + c.mint, JSON.stringify({at:Date.now(), aux:aux})); } catch(e){}
           var st = STATE[c.mint];
           if (st) st.aux = aux; else STATE[c.mint] = {d:storedReading(c), aux:aux, stale:false};
-          AUX_BUSY[c.mint] = false;
+          AUX_BUSY[c.mint] = false; delete AUX_AT[c.mint];
           paintData();
-        }).catch(function(){ AUX_BUSY[c.mint] = false; });
+        }).catch(function(){ AUX_BUSY[c.mint] = false; delete AUX_AT[c.mint]; });
       });
     }
     function tick(){
+      Object.keys(LOADING).forEach(function(m){ if (LOADING[m] && LOADING_AT[m] && (Date.now() - LOADING_AT[m]) > 20000) { LOADING[m] = false; delete LOADING_AT[m]; } });
+      Object.keys(AUX_BUSY).forEach(function(m){ if (AUX_BUSY[m] && AUX_AT[m] && (Date.now() - AUX_AT[m]) > 20000) { AUX_BUSY[m] = false; delete AUX_AT[m]; } });
       var list = COINS.slice();
       if (!list.length) return;
       fetchDexBatch(list).then(function(by){
