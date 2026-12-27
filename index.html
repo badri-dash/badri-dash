@@ -86,8 +86,54 @@
   .wcard .wspark{display:flex;align-items:flex-end;gap:3px;height:32px;margin-top:11px}
   .wcard .wspark i{flex:1;border-radius:2px;background:var(--pos);min-height:2px;display:block}
   .wcard .wspark i.dn{background:var(--neg)}
-  .ctabs{display:flex;gap:8px;margin:0 0 10px}
-  .ctab{flex:1;background:transparent;border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:10px;padding:7px 0;font:inherit;font-size:13px;opacity:.55;cursor:pointer}
+  .ctabs{display:flex;gap:8px;margin:0 0 10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .ctabs::-webkit-scrollbar{display:none}
+  .ctab{flex:0 0 auto;min-width:72px;background:transparent;border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:10px;padding:7px 11px;font:inherit;font-size:13px;opacity:.55;cursor:pointer;white-space:nowrap}
+  .wlbar{display:flex;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+  .wbtn{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:var(--fg);border-radius:9px;padding:6px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+  .wbtn.on{border-color:rgba(255,255,255,.55);font-weight:700}
+  .wbtn.danger{color:var(--neg);border-color:rgba(239,83,80,.35)}
+  .wbtn.danger.arm{background:rgba(239,83,80,.16);font-weight:700}
+  .cform{display:flex;gap:6px;margin:8px 0 2px;flex-wrap:wrap;align-items:center}
+  .cform input[type=text],.cform input[type=number],.cform select{background:var(--panel2);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;min-width:0}
+  .cform input[type=text]{flex:1 1 170px}
+  .cform input[type=number]{flex:0 0 92px;direction:ltr;text-align:center}
+  .cform select{max-width:46%}
+  .wmsg{font-size:11.5px;color:var(--dim);flex:1 1 100%;min-height:0}
+  .wmsg.err{color:var(--neg)}
+  .wlrow{cursor:pointer}
+  .wlrow.on{background:rgba(255,255,255,.04);border-radius:8px}
+  .alerts{margin:0 0 9px}
+  .al{border:1px solid rgba(239,83,80,.35);background:rgba(239,83,80,.08);border-radius:10px;padding:7px 9px;margin-bottom:6px;font-size:12.5px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;cursor:pointer}
+  .al b{font-weight:700}
+  .al i{margin-inline-start:auto;font-style:normal;font-weight:700}
+  .score{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px}
+  .score.hi{border-color:rgba(49,196,106,.45);background:rgba(49,196,106,.07)}
+  .score.was{border-color:rgba(224,166,58,.45);background:rgba(224,166,58,.07)}
+  .score .schead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
+  .score .scpts{font-size:22px;font-weight:800;color:var(--fg);letter-spacing:-.5px}
+  .score .scpts small{font-size:12px;color:var(--dim);font-weight:600}
+  .score.hi .scpts{color:var(--pos)}
+  .score.was .scpts{color:var(--warn)}
+  .score .scchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+  .scchip{font-size:10.5px;border:1px solid var(--line);border-radius:99px;padding:2px 7px;color:var(--dimmer)}
+  .scchip.on{color:var(--pos);border-color:rgba(49,196,106,.35)}
+  .scchip.unk{color:var(--dimmer);border-style:dashed}
+  .score .scnote{font-size:11px;color:var(--dim);margin-top:8px;padding-top:7px;border-top:1px solid var(--line);line-height:1.5}
+  .scb{font-size:10.5px;border:1px solid var(--line);border-radius:99px;padding:1px 7px;color:var(--dim)}
+  .scb.hi{color:var(--pos);border-color:rgba(49,196,106,.4);font-weight:700}
+  .scb.was{color:var(--warn);border-color:rgba(224,166,58,.4);font-weight:700}
+  .wlrow.hi{background:rgba(49,196,106,.08);border-radius:8px}
+  .wlrow.was{background:rgba(224,166,58,.08);border-radius:8px}
+  .condbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+  .condbox h2{font-size:12px;font-weight:600;color:var(--dim);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+  .crow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .crow:first-child{border-top:0}
+  .crow .cl{flex:1 1 auto;min-width:0}
+  .crow .cl b{font-weight:600}
+  .crow .cl span{display:block;font-size:11px;color:var(--dim)}
+  .crow .cv{white-space:nowrap}
+  .crow .cx{background:none;border:0;color:var(--dimmer);font-size:14px;cursor:pointer;padding:0 4px;font:inherit}
   .ctab.on{opacity:1;border-color:rgba(255,255,255,.55);font-weight:700;background:rgba(255,255,255,.05)}
   .ctab .cdot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#f0b429;margin-inline-start:6px;vertical-align:middle;opacity:.9}
   .wcard .ftabs{display:flex;gap:6px;margin-top:12px}
@@ -665,17 +711,42 @@ var MAX_ROWS = 5;
   // CORS is open (access-control-allow-origin: *), 30s edge cache, so no Worker, no token, no extra host.
   // Every coin carries its own mint, its own pair and its own stored readings: switching coins never
   // mixes one token's numbers into another's.
-  var COINS = [
+  /* ===== قايمة المراقبة: لحد ١٠ عملات، وهو اللي بيضيفها من الصفحة =====
+     كل عملة ليها قراءاتها بمفتاح فيه عقدها، فتبديل العملات ما بيخلطش أرقام واحدة في التانية.
+     مراقبة بس: مفيش صفقات ولا دخول من هنا. */
+  var WL_MAX = 10;
+  var SEED = [
     {sym:'JELLYT', name:'JellyTerminal', dex:'PumpSwap',
      mint:'FYgaJcuqXyL7RWdpgUHcxc2Lx74hDUyhuvEAAMv8pump', pair:'AgxsVbL9y1CEs68JF8N5aGUTauv9QtUXqGysChfHTsmv'},
     {sym:'Fuku', name:'Fuku-chan', dex:'PumpSwap',
      mint:'297JBNh3p2rDuNrHMKPpEDVTN9PaVTJrNe7hA9jVpump', pair:'Bfmb69wPDMzkJ7syJk9mBoy1fvX1e53b4TuaJjxcnSfj'}
   ];
+  var WL_KEY = 'jellyt.watchlist.v1';
+  function wlClean(a){
+    var out = [], seen = {};
+    (Array.isArray(a) ? a : []).forEach(function(c){
+      if (!c || !c.mint || !c.pair) return;
+      var k = String(c.mint);
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push({sym:String(c.sym || '?'), name:String(c.name || c.sym || ''), dex:String(c.dex || ''), mint:k, pair:String(c.pair)});
+    });
+    return out.slice(0, WL_MAX);
+  }
+  function wlLoad(){
+    var a = null;
+    try { a = JSON.parse(localStorage.getItem(WL_KEY) || 'null'); } catch(e){}
+    if (!Array.isArray(a)) return SEED.slice();
+    var clean = wlClean(a);
+    return clean.length ? clean : SEED.slice();
+  }
+  function wlSave(){ try { localStorage.setItem(WL_KEY, JSON.stringify(COINS)); } catch(e){} }
+  var COINS = wlLoad();
   var COIN_KEY = 'jellyt.coin.v1';
   var COIN = (function(){
     var want = null;
     try { want = localStorage.getItem(COIN_KEY); } catch(e){}
-    return COINS.filter(function(c){ return c.sym === want; })[0] || COINS[0];
+    return COINS.filter(function(c){ return c.mint === want || c.sym === want; })[0] || COINS[0];
   })();
   var DEX_PAIR = COIN.pair, DEX_MINT = COIN.mint;
   function dexUrl(){ return 'https://api.dexscreener.com/latest/dex/pairs/solana/' + DEX_PAIR; }
@@ -686,11 +757,11 @@ var MAX_ROWS = 5;
   function frameKey(c){ return 'jellyt.frame.v1.' + (c||COIN).mint; }
   function frameOf(c){ var v = null; try { v = localStorage.getItem(frameKey(c)); } catch(e){} return v || '5m'; }
   function setFrame(c, k){ try { localStorage.setItem(frameKey(c), k); } catch(e){} }
-  function setCoin(sym){
-    var c = COINS.filter(function(x){ return x.sym === sym; })[0];
+  function setCoin(id){
+    var c = COINS.filter(function(x){ return x.mint === id || x.sym === id; })[0];
     if (!c) return false;
     COIN = c; DEX_PAIR = c.pair; DEX_MINT = c.mint;
-    try { localStorage.setItem(COIN_KEY, c.sym); } catch(e){}
+    try { localStorage.setItem(COIN_KEY, c.mint); } catch(e){}
     return true;
   }
   var FRAME_KEY = 'jellyt.frame.v1';
@@ -831,14 +902,14 @@ var MAX_ROWS = 5;
     c = c || COIN;
     var j = fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + c.mint, {cache:'no-store'})
       .then(function(r){ if (!r.ok) throw new Error('jup '+r.status); return r.json(); })
-      .then(function(a){ var t=(a||[])[0]||{}; return {holders:t.holderCount, s5:t.stats5m||null, s1:t.stats1h||null}; })
+      .then(function(a){ var t=(a||[])[0]||{}; return {holders:t.holderCount, s5:t.stats5m||null, s1:t.stats1h||null, audit:t.audit||null}; })
       .catch(function(){ return null; });
     var poolStored = lsGet(poolKey(c));
     var p = (poolStored && (Date.now() - poolStored.at) < 60000)
       ? Promise.resolve(poolStored.v)
       : fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + c.pair, {cache:'no-store'})
           .then(function(r){ if (!r.ok) throw new Error('gecko pool '+r.status); return r.json(); })
-          .then(function(o){ var a=((o||{}).data||{}).attributes||{}; var v={tx:a.transactions||null, vol:a.volume_usd||null}; lsPut(poolKey(c), {at:Date.now(), v:v}); return v; })
+          .then(function(o){ var a=((o||{}).data||{}).attributes||{}; var v={tx:a.transactions||null, vol:a.volume_usd||null, created:a.pool_created_at||null}; lsPut(poolKey(c), {at:Date.now(), v:v}); return v; })
           .catch(function(){ return poolStored ? poolStored.v : null; });
     var k = fetchWorker('/k.json?mint=' + c.mint + '&pool=' + c.pair);
     var kol = fetchWorker('/kol.json?mint=' + c.mint);
@@ -954,98 +1025,599 @@ var MAX_ROWS = 5;
       +   '<span dir="rtl">نوافذ متحركة من المزوّد · '+esc(c.sym)+'/SOL على '+esc(c.dex)+'</span></div>'
       + '</div>';
   }
-  var STATE = {};     // sym -> {d, aux, stale}: each coin keeps its own last known card in this page
-  var LOADING = {};   // sym -> true while a refresh for that coin is in flight
-
-  function coinTabs(){
-    return '<div class="ctabs">' + COINS.map(function(c){
-      var on = c.sym === COIN.sym, busy = !!LOADING[c.sym];
-      return '<button class="ctab'+(on?' on':'')+'" data-coin="'+esc(c.sym)+'">'+esc(c.sym)+(busy?'<i class="cdot"></i>':'')+'</button>';
-    }).join('') + '</div>';
+  var STATE = {};     // mint -> {d, aux, stale}: كل عملة ليها قراءتها في الصفحة
+  var LOADING = {};   // mint -> true while a refresh for that coin is in flight
+  function storedReading(c){ try { return JSON.parse(localStorage.getItem(dexKey(c)) || 'null'); } catch(e){ return null; } }
+  function storedAux(c){ try { var v = JSON.parse(localStorage.getItem('jellyt.aux.v1.' + c.mint) || 'null'); return (v && v.aux) ? v.aux : null; } catch(e){ return null; } }
+  function auxAt(c){ try { var v = JSON.parse(localStorage.getItem('jellyt.aux.v1.' + c.mint) || 'null'); return (v && v.at) ? v.at : null; } catch(e){ return null; } }
+  function stateFor(c){
+    if (STATE[c.mint]) return STATE[c.mint];
+    var g = storedReading(c);
+    if (g) STATE[c.mint] = {d:g, aux:storedAux(c), stale:true};
+    return STATE[c.mint] || null;
   }
+  function nz(v){ return (v == null || v === '' || isNaN(Number(v))) ? null : Number(v); }
+  function arNum(v){ return String(v).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
+  function money2(v){
+    var n = nz(v); if (n == null) return '—';
+    var a = Math.abs(n);
+    if (a >= 1e9) return (n/1e9).toFixed(2) + 'B$';
+    if (a >= 1e6) return (n/1e6).toFixed(2) + 'M$';
+    if (a >= 1e3) return (n/1e3).toFixed(1) + 'K$';
+    return Math.round(n).toLocaleString('en-US') + '$';
+  }
+  function pct1(v){
+    var n = nz(v); if (n == null) return '—';
+    return '\u200E' + (n>0?'+':'') + n.toFixed(1) + '%';
+  }
+  function pxTxt(v){
+    var n = nz(v); if (n == null) return '—';
+    if (n >= 1) return '$' + n.toFixed(4).replace(/0+$/,'').replace(/\.$/,'');
+    if (n >= 0.01) return '$' + n.toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
+    return '$' + n.toFixed(8).replace(/0+$/,'').replace(/\.$/,'');
+  }
+
+  /* ===== شروط المراقبة: هو اللي بيحددها، والصفحة بتنفذها وبتنبه ===== */
+  var COND_KEY = 'jellyt.cond.v1.';
+  var METRICS = [
+    {k:'mcap',  label:'الماركت كاب',              unit:'usd', get:function(s){ return s && s.d ? nz(s.d.mcap) : null; }},
+    {k:'px',    label:'السعر',                    unit:'px',  get:function(s){ return s && s.d ? nz(s.d.price) : null; }},
+    {k:'liq',   label:'السيولة (العمق)',           unit:'usd', get:function(s){ return s && s.d ? nz(s.d.liq) : null; }},
+    {k:'chg24', label:'تغير ٢٤ ساعة %',           unit:'pct', get:function(s){ return s && s.d && s.d.chg ? nz(s.d.chg.h24) : null; }},
+    {k:'chg1h', label:'تغير ساعة %',              unit:'pct', get:function(s){ return s && s.d && s.d.chg ? nz(s.d.chg.h1) : null; }},
+    {k:'chg5',  label:'تغير ٥ دقايق %',           unit:'pct', get:function(s){ return s && s.d && s.d.chg ? nz(s.d.chg.m5) : null; }},
+    {k:'vol5',  label:'فوليوم ٥ دقايق',           unit:'usd', get:function(s){ return s && s.d && s.d.vol ? nz(s.d.vol.m5) : null; }},
+    {k:'buys5', label:'صفقات شراء ٥ دقايق',       unit:'num', get:function(s){ return s && s.d && s.d.txns && s.d.txns.m5 ? nz(s.d.txns.m5.buys) : null; }},
+    {k:'hold',  label:'الحاملين',                  unit:'num', get:function(s){ return s && s.aux && s.aux.jup ? nz(s.aux.jup.holders) : null; }},
+    {k:'hold5', label:'تغير الحاملين ٥د %',       unit:'pct', get:function(s){ return s && s.aux && s.aux.jup && s.aux.jup.s5 ? nz(s.aux.jup.s5.holderChange) : null; }},
+    {k:'liq5',  label:'تغير السيولة ٥د %',        unit:'pct', get:function(s){ return s && s.aux && s.aux.jup && s.aux.jup.s5 ? nz(s.aux.jup.s5.liquidityChange) : null; }},
+    {k:'kolin', label:'مؤثرين دخلوا (آخر ساعة)',  unit:'num', get:function(s){ return s && s.aux && s.aux.kol && s.aux.kol.ok ? nz(s.aux.kol.buys.wallets) : null; }},
+    {k:'kolout',label:'مؤثرين خرجوا (آخر ساعة)', unit:'num', get:function(s){ return s && s.aux && s.aux.kol && s.aux.kol.ok ? nz(s.aux.kol.sells.wallets) : null; }}
+  ];
+  function metaOf(k){ for (var i=0;i<METRICS.length;i++){ if (METRICS[i].k === k) return METRICS[i]; } return null; }
+  function fmtVal(m, v){
+    var n = nz(v); if (n == null) return '—';
+    if (!m) return String(n);
+    if (m.unit === 'usd') return money2(n);
+    if (m.unit === 'pct') return pct2(n);
+    if (m.unit === 'px') return pxTxt(n);
+    return ints(n);
+  }
+  function condLoad(c){ try { var a = JSON.parse(localStorage.getItem(COND_KEY + c.mint) || '[]'); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+  function condSave(c, list){ try { localStorage.setItem(COND_KEY + c.mint, JSON.stringify(list)); } catch(e){} }
+  // الشرط بيتقارن بالقراءة الحالية: فوق/تحت الرقم. لو الرقم مش متاح (المصدر ساكت) ما بنلغيش شرط كان متحقق.
+  var EVALCACHE = {};
+  function condEval(c, st){
+    var list = condLoad(c), dirty = false, met = [];
+    list.forEach(function(k){
+      var m = metaOf(k.m), v = m ? m.get(st || {}) : null;
+      k.now = v;
+      if (v == null) { if (k.met) met.push(k); return; }
+      var on = (k.op === '>=') ? (v >= Number(k.v)) : (v <= Number(k.v));
+      if (on && !k.met) { k.met = true; k.at = new Date().toISOString(); dirty = true; }
+      if (!on && k.met) { k.met = false; k.at = null; dirty = true; }
+      if (on) met.push(k);
+    });
+    if (dirty) condSave(c, list);
+    EVALCACHE[c.mint] = list;
+    return {list:list, met:met};
+  }
+
+  /* ===== درجة القرب: ١٠ شروط، كل شرط بنقطة =====
+     بتتحسب من أول وجديد مع كل تحديث، من نوافذ متحركة (KOL = ٦٠ دقيقة، المشترين = ٥ دقايق)،
+     فممكن تطلع وتنزل. اللي مش متاح من المصدر بيتحسب «؟» ومش بيتحسب نقطة. */
+  var SNAP = null;   // آخر snapshot (فيه تقييم القصة)
+  var SCORE_KEY = 'jellyt.score.v1.';
+  function poolCreated(x){ return (x && x.aux && x.aux.pool) ? x.aux.pool.created : null; }
+  function ageHours(x){
+    var c = poolCreated(x); if (!c) return null;
+    var t = Date.parse(c); if (isNaN(t)) return null;
+    return (Date.now() - t) / 3600000;
+  }
+  function storyFor(c){
+    if (!SNAP || !Array.isArray(SNAP.story)) return null;
+    for (var i=0;i<SNAP.story.length;i++){
+      var s = SNAP.story[i];
+      if (!s) continue;
+      if (s.ca && String(s.ca) === c.mint) return s;
+      if (!s.ca && s.sym && String(s.sym) === c.sym) return s;
+    }
+    return null;
+  }
+  var CRITERIA = [
+    {k:'age', short:'العمر', label:'العمر ≤ ٢٤ ساعة',
+     get:function(c,x){ var h = ageHours(x); return h == null ? null : {on: h <= 24, txt: arNum(Math.round(h)) + ' ساعة'}; }},
+    {k:'capmax', short:'الكاب', label:'الماركت كاب ≤ ٥ مليون',
+     get:function(c,x){ var v = x.d ? nz(x.d.mcap) : null; return v == null ? null : {on: v <= 5e6, txt: money2(v)}; }},
+    {k:'capmin', short:'فوق ٥٠K', label:'الماركت كاب ≥ ٥٠ ألف',
+     get:function(c,x){ var v = x.d ? nz(x.d.mcap) : null; return v == null ? null : {on: v >= 50000, txt: money2(v)}; }},
+    {k:'liq', short:'العمق', label:'السيولة ≥ ١٠ آلاف',
+     get:function(c,x){ var v = x.d ? nz(x.d.liq) : null; return v == null ? null : {on: v >= 10000, txt: money2(v)}; }},
+    {k:'kol', short:'مؤثرين', label:'محافظ KOL ≥ ٣ في آخر ساعة',
+     get:function(c,x){
+       var o = (x.aux && x.aux.kol && x.aux.kol.ok) ? x.aux.kol : null;
+       if (!o || !o.buys) return null;
+       var v = nz(o.buys.wallets);
+       return v == null ? null : {on: v >= 3, txt: arNum(v) + ' محفظة'};
+     }},
+    {k:'buyers', short:'مشترين', label:'مشترين فريدين ٥د ≥ ٢٠',
+     get:function(c,x){
+       var t = (x.aux && x.aux.pool && x.aux.pool.tx) ? x.aux.pool.tx.m5 : null;
+       var v = t ? nz(t.buyers) : null;
+       return v == null ? null : {on: v >= 20, txt: ints(v)};
+     }},
+    {k:'ratio', short:'شراء/بيع', label:'نسبة الشراء/البيع ≥ ١.٥',
+     get:function(c,x){
+       var s5 = (x.aux && x.aux.jup) ? x.aux.jup.s5 : null;
+       if (!s5) return null;
+       var b = nz(s5.buyVolume), sl = nz(s5.sellVolume);
+       if (b == null || sl == null || sl <= 0) return null;
+       var r = b / sl;
+       return {on: r >= 1.5, txt: '×' + r.toFixed(2)};
+     }},
+    {k:'holders', short:'حاملين', label:'نمو الحاملين ٥د ≥ +١٠٪',
+     get:function(c,x){
+       var s5 = (x.aux && x.aux.jup) ? x.aux.jup.s5 : null;
+       var v = s5 ? nz(s5.holderChange) : null;
+       return v == null ? null : {on: v >= 10, txt: pct1(v)};
+     }},
+    {k:'safe', short:'أمان', label:'أمان العقد: السك والتجميد مقفولين وأعلى ١٠ حاملين أقل من ٣٠٪',
+     get:function(c,x){
+       var a = (x.aux && x.aux.jup) ? x.aux.jup.audit : null;
+       if (!a) return null;
+       var top = nz(a.topHoldersPercentage);
+       var on = (a.mintAuthorityDisabled === true) && (a.freezeAuthorityDisabled === true) && (top != null && top < 30);
+       var txt = (a.mintAuthorityDisabled ? 'سك مقفول' : 'سك مفتوح') + ' · ' + (a.freezeAuthorityDisabled ? 'تجميد مقفول' : 'تجميد مفتوح') + (top != null ? (' · أعلى ١٠ ' + arNum(Math.round(top)) + '%') : '');
+       return {on: on, txt: txt};
+     }},
+    {k:'story', short:'قصة', label:'قصة حقيقية ومفيش تعليقات سلبية',
+     get:function(c,x){
+       var s = storyFor(c);
+       if (!s) return null;
+       var g = nz(s.grade), v = String(s.verdict || '');
+       var ok = /✅/.test(v) || (g != null && g >= 6);
+       return {on: ok, txt: (s.grade_text || '') + ' ' + v};
+     }}
+  ];
+  function scoreFor(c, st){
+    var x = st || {}, items = [], pts = 0, unknown = 0;
+    CRITERIA.forEach(function(k){
+      var r = null;
+      try { r = k.get(c, x); } catch(e){ r = null; }
+      if (r == null) unknown++;
+      if (r && r.on) pts++;
+      items.push({k:k.k, short:k.short, label:k.label, on: !!(r && r.on), unknown: r == null, txt: (r && r.txt) || ''});
+    });
+    return {pts:pts, items:items, unknown:unknown};
+  }
+  function scoreStore(c){
+    try { var o = JSON.parse(localStorage.getItem(SCORE_KEY + c.mint) || 'null'); if (o && Array.isArray(o.h)) return o; } catch(e){}
+    return {h:[]};
+  }
+  // بنسجل الدرجة كل دقيقة تقريبًا: منها بنعرف اتجاهها (فوق/تحت) وامتى وصلت ٨
+  function scoreNote(c, pts){
+    var o = scoreStore(c), now = Date.now();
+    var last = o.h.length ? o.h[o.h.length-1] : null;
+    if (!last || (now - last.t) > 50000) o.h.push({t:now, p:pts});
+    else o.h[o.h.length-1] = {t:last.t, p:pts};
+    o.h = o.h.filter(function(x){ return (now - x.t) <= 6*3600*1000; }).slice(-60);
+    if (pts >= 8) { if (!o.hitAt) o.hitAt = now; o.droppedAt = null; }
+    else if (o.hitAt && !o.droppedAt) o.droppedAt = now;
+    try { localStorage.setItem(SCORE_KEY + c.mint, JSON.stringify(o)); } catch(e){}
+    return o;
+  }
+  function trendOf(o, pts){
+    if (!o || !o.h || o.h.length < 2) return '';
+    var prev = null;
+    for (var i = o.h.length - 2; i >= 0; i--){ if (o.h[i].p !== pts) { prev = o.h[i].p; break; } }
+    if (prev == null) return '';
+    return pts > prev ? '▲' : (pts < prev ? '▼' : '');
+  }
+
+  /* ===== إضافة عملة: بيلزق العقد أو لينك DexScreener والصفحة تجيب البول بنفسها ===== */
+  var B58 = /[1-9A-HJ-NP-Za-km-z]{32,44}/;
+  function pairCoin(p){
+    return {sym:String((p.baseToken||{}).symbol || '?'), name:String((p.baseToken||{}).name || ''),
+            dex:String(p.dexId || ''), mint:String((p.baseToken||{}).address || ''), pair:String(p.pairAddress || '')};
+  }
+  function bestPair(pairs){
+    var sol = (pairs || []).filter(function(p){ return p && p.chainId === 'solana' && p.baseToken && p.baseToken.address && p.pairAddress; });
+    if (!sol.length) return null;
+    sol.sort(function(a,b){ return (((b.liquidity||{}).usd)||0) - (((a.liquidity||{}).usd)||0); });
+    return pairCoin(sol[0]);
+  }
+  function resolveCoin(raw){
+    var s = String(raw || '').trim();
+    var m = s.match(B58);
+    if (!m) return Promise.reject(new Error('مفيش عنوان عقد في الكلام ده'));
+    var addr = m[0];
+    return fetch('https://api.dexscreener.com/latest/dex/tokens/' + addr, {cache:'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('dex ' + r.status); return r.json(); })
+      .then(function(j){
+        var c = bestPair((j || {}).pairs);
+        if (c) return c;
+        return fetch('https://api.dexscreener.com/latest/dex/pairs/solana/' + addr, {cache:'no-store'})
+          .then(function(r){ return r.json(); })
+          .then(function(k){
+            var c2 = bestPair((k || {}).pairs);
+            if (c2) return c2;
+            throw new Error('مفيش بول على سولانا للعنوان ده');
+          });
+      });
+  }
+  // نداء واحد لكل العملات: الأسعار والسيولة والكاب، بدل نداء لكل عملة كل دقيقة
+  function fetchDexBatch(list){
+    var mints = list.map(function(c){ return c.mint; });
+    if (!mints.length) return Promise.resolve({});
+    var chunks = [], i;
+    for (i = 0; i < mints.length; i += 28) chunks.push(mints.slice(i, i + 28));
+    return Promise.all(chunks.map(function(ch){
+      return fetch('https://api.dexscreener.com/latest/dex/tokens/' + ch.join(','), {cache:'no-store'})
+        .then(function(r){ if (!r.ok) throw new Error('dex ' + r.status); return r.json(); })
+        .then(function(j){ return (j || {}).pairs || []; })
+        .catch(function(){ return []; });
+    })).then(function(groups){
+      var best = {};
+      groups.forEach(function(pairs){
+        pairs.forEach(function(p){
+          if (!p || !p.baseToken || !p.baseToken.address) return;
+          var k = String(p.baseToken.address), cur = best[k];
+          if (!cur || (((p.liquidity||{}).usd)||0) > (((cur.liquidity||{}).usd)||0)) best[k] = p;
+        });
+      });
+      var out = {};
+      Object.keys(best).forEach(function(k){
+        var p = best[k];
+        out[k] = { price:p.priceUsd, chg:p.priceChange || {}, liq:(p.liquidity||{}).usd, vol:(p.volume||{}),
+                   txns:(p.txns||{}), mcap:p.marketCap, dex:p.dexId, at:new Date().toISOString() };
+      });
+      return out;
+    });
+  }
+  // نفس بيانات الكارت الجانبية بس من غير شموع: للعملات اللي مش مفتوحة
+  function fetchAuxLight(c){
+    var j = fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + c.mint, {cache:'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('jup ' + r.status); return r.json(); })
+      .then(function(a){ var t = (a||[])[0] || {}; return {holders:t.holderCount, s5:t.stats5m||null, s1:t.stats1h||null, audit:t.audit||null}; })
+      .catch(function(){ return null; });
+    var poolStored = lsGet(poolKey(c));
+    var p = (poolStored && (Date.now() - poolStored.at) < 60000)
+      ? Promise.resolve(poolStored.v)
+      : fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + c.pair, {cache:'no-store'})
+          .then(function(r){ if (!r.ok) throw new Error('gecko pool ' + r.status); return r.json(); })
+          .then(function(o){ var a = ((o||{}).data||{}).attributes || {}; var v = {tx:a.transactions||null, vol:a.volume_usd||null, created:a.pool_created_at||null}; lsPut(poolKey(c), {at:Date.now(), v:v}); return v; })
+          .catch(function(){ return poolStored ? poolStored.v : null; });
+    var k = fetchWorker('/k.json?mint=' + c.mint + '&pool=' + c.pair);
+    var kol = fetchWorker('/kol.json?mint=' + c.mint);
+    return Promise.all([j, p, k, kol]).then(function(r){ return {jup:r[0], candles:null, pool:r[1], k:r[2], kol:r[3]}; });
+  }
+
+  var SCORES = {};
+  function scoreOf(c){
+    if (SCORES[c.mint]) return SCORES[c.mint];
+    var s = scoreFor(c, stateFor(c) || {});
+    SCORES[c.mint] = s;
+    return s;
+  }
+  var UI = { addcoin:false, addcond:false, delArm:false, msg:'', msgErr:false };
 
   function loadWatch(){
     var slot = document.getElementById('watchslot');
     if (!slot) return;
 
-    function storedReading(c){
-      try { return JSON.parse(localStorage.getItem(dexKey(c)) || 'null'); } catch(e){ return null; }
+    // الترتيب بالدرجة: العملة اللي عدّت ٨ بتطلع أول القايمة والتابات
+    function ordered(){
+      var arr = COINS.map(function(c, i){ return {c:c, i:i, s:scoreOf(c)}; });
+      arr.sort(function(a,b){ return (b.s.pts - a.s.pts) || (a.i - b.i); });
+      return arr;
     }
-    // the side numbers (candles, k, KOL, pool window) are stored per coin too, so a switch shows a full card
-    function storedAux(c){
-      try { var v = JSON.parse(localStorage.getItem('jellyt.aux.v1.' + c.mint) || 'null'); return (v && v.aux) ? v.aux : null; } catch(e){ return null; }
+    function tabsHTML(){
+      return '<div class="ctabs">' + ordered().map(function(o){
+        var c = o.c, on = c.mint === COIN.mint, busy = !!LOADING[c.mint];
+        return '<button class="ctab' + (on?' on':'') + '" data-coin="' + esc(c.mint) + '">' + esc(c.sym) + (busy?'<i class="cdot"></i>':'') + '</button>';
+      }).join('') + '</div>';
     }
-    // the last known state of a coin: in memory once seen this visit, otherwise the reading saved in the browser
-    function stateFor(c){
-      if (STATE[c.sym]) return STATE[c.sym];
-      var g = storedReading(c);
-      if (g) STATE[c.sym] = {d:g, aux:storedAux(c), stale:true};
-      return STATE[c.sym] || null;
+    function rowsHTML(){
+      if (!COINS.length) return '<div class="na">مفيش عملات. ضيف واحدة من فوق.</div>';
+      return ordered().map(function(o){
+        var c = o.c, st = stateFor(c), d = st && st.d, on = c.mint === COIN.mint;
+        var e = condEval(c, st || {});
+        var hist = scoreNote(c, o.s.pts);
+        var wasHigh = !!(hist.hitAt && o.s.pts < 8);
+        var cls = o.s.pts >= 8 ? ' hi' : (wasHigh ? ' was' : '');
+        var badge = '<span class="scb ' + (o.s.pts >= 8 ? 'hi' : (wasHigh ? 'was' : 'lo')) + '">' + arNum(o.s.pts) + '/١٠</span> ';
+        var extra = e.met.length ? ('<span class="chip neg">' + arNum(e.met.length) + ' شرط</span> ') : '';
+        var sub = d ? (pxTxt(d.price) + ' · ٢٤س ' + pct1(d.chg ? d.chg.h24 : null) + ' · ١س ' + pct1(d.chg ? d.chg.h1 : null)) : 'لسه مفيش قراءة';
+        return '<div class="row col wlrow' + (on?' on':'') + cls + '" data-coin="' + esc(c.mint) + '">'
+          + '<div class="l"><b>' + esc(c.sym) + '</b><span>' + esc(sub) + '</span></div>'
+          + '<div class="r">' + extra + badge + '<span class="dim">' + (d ? money2(d.mcap) : '—') + '</span></div></div>';
+      }).join('');
     }
-    function shell(inner){
-      return '<section><h2>المراقبة <span class="hint">'+esc(COIN.sym)+' · شموع مقفولة</span></h2>' + coinTabs() + inner + '</section>';
+    function scoreHTML(){
+      var s = scoreOf(COIN), o = scoreNote(COIN, s.pts);
+      var tr = trendOf(o, s.pts);
+      var cls = s.pts >= 8 ? 'hi' : (o.hitAt ? 'was' : 'lo');
+      var chips = s.items.map(function(it){
+        var t = it.unknown ? '؟' : (it.on ? '✓' : '✕');
+        return '<span class="scchip' + (it.on ? ' on' : '') + (it.unknown ? ' unk' : '') + '" title="' + esc(it.label + (it.txt ? ' — ' + it.txt : '')) + '">' + t + ' ' + esc(it.short) + '</span>';
+      }).join('');
+      var note;
+      var mins = o.hitAt ? Math.round((Date.now() - o.hitAt) / 60000) : null;
+      if (s.pts >= 8) note = 'وصل ٨/١٠ ' + (mins != null ? ('من ' + arNum(mins) + ' دقيقة') : 'دلوقتي');
+      else if (o.hitAt) note = 'كان وصل ٨/١٠ من ' + arNum(mins) + ' دقيقة، ونزل';
+      else note = 'مش وصل ٨ لسه';
+      var miss = s.items.filter(function(it){ return !it.on && !it.unknown; }).map(function(it){ return it.short + (it.txt ? (' (' + it.txt + ')') : ''); });
+      var missTxt = miss.length ? (' · ناقص: ' + miss.slice(0, 4).join(' · ') + (miss.length > 4 ? (' · و' + arNum(miss.length - 4)) : '')) : '';
+      return '<div class="score ' + cls + '"><div class="schead"><b>درجة القرب</b><span class="scpts">' + arNum(s.pts) + '<small>/١٠</small> ' + tr + '</span></div>'
+        + '<div class="scchips">' + chips + '</div>'
+        + '<div class="scnote">' + esc(note) + esc(missTxt) + '</div></div>';
     }
-    function tabsOnly(){
-      var t = slot.querySelector('.ctabs');
-      if (t) t.outerHTML = coinTabs();
+    function alertsHTML(){
+      var out = [];
+      COINS.forEach(function(c){
+        var e = condEval(c, stateFor(c) || {});
+        e.met.forEach(function(k){ out.push({c:c, k:k}); });
+      });
+      if (!out.length) return '';
+      return '<div class="alerts">' + out.map(function(x){
+        var m = metaOf(x.k.m), op = x.k.op === '>=' ? '≥' : '≤';
+        return '<div class="al" data-coin="' + esc(x.c.mint) + '"><b>' + esc(x.c.sym) + '</b>'
+          + '<span>' + esc(m ? m.label : x.k.m) + ' ' + op + ' ' + esc(fmtVal(m, x.k.v)) + '</span>'
+          + '<i>' + esc(fmtVal(m, x.k.now)) + '</i></div>';
+      }).join('') + '</div>';
     }
-    function paint(){
+    function condListHTML(){
+      var list = EVALCACHE[COIN.mint] || condEval(COIN, stateFor(COIN) || {}).list;
+      if (!list.length) return '<div class="na">مفيش شروط على ' + esc(COIN.sym) + ' لسه.</div>';
+      return list.map(function(k){
+        var m = metaOf(k.m), op = k.op === '>=' ? '≥' : '≤';
+        var chip = k.met ? '<span class="chip neg">متحقق</span>' : '<span class="chip">لأ</span>';
+        var when = (k.met && k.at) ? (' · اتحقق ' + (cairoTime(k.at) || '')) : '';
+        return '<div class="crow"><div class="cl"><b>' + esc(m ? m.label : k.m) + ' ' + op + ' ' + esc(fmtVal(m, k.v)) + '</b>'
+          + '<span>دلوقتي: ' + esc(fmtVal(m, k.now)) + when + '</span></div>'
+          + '<div class="cv">' + chip + '</div>'
+          + '<button class="cx" data-act="delcond" data-id="' + esc(k.id) + '" title="امسح الشرط">✕</button></div>';
+      }).join('');
+    }
+    function cardHTML(){
       var st = stateFor(COIN);
-      if (!st || !st.d) { slot.innerHTML = shell(watchWaitingCard(null, COIN)); slot.setAttribute('data-watch-err','fetch'); return; }
+      if (!st || !st.d) { slot.setAttribute('data-watch-err','fetch'); return watchWaitingCard(null, COIN); }
       var html;
       try { html = dexCard(COIN, st.d, st.stale, st.aux); }
-      catch(err) { slot.innerHTML = shell('<div class="na">خطأ عرض: '+String(err&&err.message||err)+'</div>'); return; }
-      slot.innerHTML = shell(html);
+      catch(err) { return '<div class="na">خطأ عرض: ' + esc(String(err && err.message || err)) + '</div>'; }
       slot.removeAttribute('data-watch-err');
       if (st.stale) slot.setAttribute('data-watch-err','stale');
+      return html;
     }
-    // fetch a coin in the background: the numbers already on screen are never cleared while it runs
+    function renderAddCoin(){
+      var el = document.getElementById('wladdcoin');
+      if (!el) return;
+      if (!UI.addcoin) { el.innerHTML = ''; return; }
+      el.innerHTML = '<div class="cform">'
+        + '<input id="wca" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="الصق عقد العملة (CA) أو لينك DexScreener">'
+        + '<button class="wbtn on" data-act="addcoin-go">ضيف</button>'
+        + '<button class="wbtn" data-act="addcoin">إلغاء</button>'
+        + '<div class="wmsg' + (UI.msgErr ? ' err' : '') + '" id="wmsg">'
+        + esc(UI.msg || ('فاضي: ' + arNum(COINS.length) + ' من ' + arNum(WL_MAX) + ' عملات')) + '</div></div>';
+      var inp = document.getElementById('wca');
+      if (inp) { try { inp.focus(); } catch(e){} }
+    }
+    function renderAddForm(){
+      var el = document.getElementById('wladdform');
+      if (!el) return;
+      if (!UI.addcond) { el.innerHTML = '<button class="wbtn" data-act="addcond">＋ ضيف شرط</button>'; return; }
+      el.innerHTML = '<div class="cform">'
+        + '<select id="cmet">' + METRICS.map(function(m){ return '<option value="' + m.k + '">' + esc(m.label) + '</option>'; }).join('') + '</select>'
+        + '<select id="cop"><option value=">=">فوق أو يساوي</option><option value="<=">تحت أو يساوي</option></select>'
+        + '<input id="cval" type="number" step="any" inputmode="decimal" placeholder="الرقم">'
+        + '<button class="wbtn on" data-act="addcond-go">ضيف</button>'
+        + '<button class="wbtn" data-act="addcond">إلغاء</button>'
+        + '<div class="wmsg" id="cmsg"></div></div>';
+      var inp2 = document.getElementById('cval');
+      if (inp2) { try { inp2.focus(); } catch(e){} }
+    }
+    function say2(t, err){
+      var el = document.getElementById('wmsg2');
+      if (el) { el.className = 'wmsg' + (err ? ' err' : ''); el.textContent = t || ''; }
+    }
+    function paintData(){
+      SCORES = {};
+      var el;
+      el = document.getElementById('wltabs'); if (el) el.innerHTML = tabsHTML();
+      el = document.getElementById('wlalerts'); if (el) el.innerHTML = alertsHTML();
+      el = document.getElementById('wlrows'); if (el) el.innerHTML = rowsHTML();
+      el = document.getElementById('wlcondlist'); if (el) el.innerHTML = condListHTML();
+      el = document.getElementById('wlscore'); if (el) el.innerHTML = scoreHTML();
+      el = document.getElementById('wlcard'); if (el) el.innerHTML = cardHTML();
+    }
+    function paintAll(){
+      slot.innerHTML = '<section><h2>المراقبة <span class="hint">مراقبة بس · ' + arNum(COINS.length) + ' من ' + arNum(WL_MAX) + '</span></h2>'
+        + '<div class="wlbar"><button class="wbtn' + (UI.addcoin?' on':'') + '" data-act="addcoin">＋ ضيف عملة</button>'
+        + '<button class="wbtn danger" data-act="delcoin">✕ امسح العملة</button></div>'
+        + '<div class="wmsg" id="wmsg2"></div>'
+        + '<div id="wladdcoin"></div><div id="wlalerts"></div><div id="wltabs"></div>'
+        + '<div id="wlrows"></div><div id="wlscore"></div><div id="wlcard"></div>'
+        + '<div class="condbox"><h2>شروط المراقبة <span class="hint">' + esc(COIN.sym) + '</span></h2>'
+        + '<div id="wlcondlist"></div><div id="wladdform"></div></div></section>';
+      paintData();
+      renderAddCoin();
+      renderAddForm();
+    }
+
     function refresh(c){
-      if (LOADING[c.sym]) return;
-      LOADING[c.sym] = true;
-      if (c.sym === COIN.sym) tabsOnly();
+      if (!c || LOADING[c.mint]) return;
+      LOADING[c.mint] = true;
+      var tb = document.getElementById('wltabs'); if (tb) tb.innerHTML = tabsHTML();
       Promise.all([fetchDex(c), fetchAux(c)]).then(function(r){
         var d = r[0], aux = r[1];
         try { localStorage.setItem(dexKey(c), JSON.stringify(d)); } catch(e){}
         try { localStorage.setItem('jellyt.aux.v1.' + c.mint, JSON.stringify({at:Date.now(), aux:aux})); } catch(e){}
         histPush(c, d, aux);
-        STATE[c.sym] = {d:d, aux:aux, stale:false};
-        LOADING[c.sym] = false;
-        if (c.sym === COIN.sym) paint();
+        STATE[c.mint] = {d:d, aux:aux, stale:false};
+        LOADING[c.mint] = false;
+        if (c.mint === COIN.mint) paintData();
       }).catch(function(){
-        LOADING[c.sym] = false;
-        var st = STATE[c.sym];
-        if (st && st.d) { st.stale = true; if (c.sym === COIN.sym) paint(); }
-        else { delete STATE[c.sym]; if (c.sym === COIN.sym) paint(); }
+        LOADING[c.mint] = false;
+        var st = STATE[c.mint];
+        if (st && st.d) { st.stale = true; } else { delete STATE[c.mint]; }
+        if (c.mint === COIN.mint) paintData();
       });
+    }
+    var AUX_BUSY = {};
+    // بيانات الحاملين والمؤثرين محتاجة نداء لكل عملة: واحدة كل دورة بالدور، الأقدم الأول
+    function rotateAux(){
+      var cands = COINS.filter(function(c){ return c.mint !== COIN.mint && !AUX_BUSY[c.mint]; });
+      if (!cands.length) return;
+      cands.sort(function(a,b){
+        var A = auxAt(a), B = auxAt(b);
+        if (A == null && B == null) return 0;
+        if (A == null) return -1;
+        if (B == null) return 1;
+        return A - B;
+      });
+      var c = cands[0], at = auxAt(c);
+      if (at != null && (Date.now() - at) < 90000) return;
+      AUX_BUSY[c.mint] = true;
+      fetchAuxLight(c).then(function(aux){
+        try { localStorage.setItem('jellyt.aux.v1.' + c.mint, JSON.stringify({at:Date.now(), aux:aux})); } catch(e){}
+        var st = STATE[c.mint];
+        if (st) st.aux = aux; else STATE[c.mint] = {d:storedReading(c), aux:aux, stale:false};
+        AUX_BUSY[c.mint] = false;
+        paintData();
+      }).catch(function(){ AUX_BUSY[c.mint] = false; });
+    }
+    function tick(){
+      var list = COINS.slice();
+      if (!list.length) return;
+      fetchDexBatch(list).then(function(by){
+        var changed = false;
+        list.forEach(function(c){
+          var fresh = by[c.mint];
+          if (!fresh) return;
+          var st = STATE[c.mint];
+          if (!st) st = {d:storedReading(c), aux:storedAux(c), stale:true};
+          st.d = fresh; st.stale = false;
+          STATE[c.mint] = st;
+          try { localStorage.setItem(dexKey(c), JSON.stringify(fresh)); } catch(e){}
+          changed = true;
+        });
+        if (changed) paintData();
+      }).catch(function(){});
+      rotateAux();
+    }
+
+    function doAddCoin(){
+      var inp = document.getElementById('wca');
+      var raw = inp ? inp.value : '';
+      var msg = document.getElementById('wmsg');
+      function say(t, err){ UI.msg = t; UI.msgErr = !!err; if (msg) { msg.className = 'wmsg' + (err ? ' err' : ''); msg.textContent = t; } }
+      if (COINS.length >= WL_MAX) { say('الحد ' + arNum(WL_MAX) + ' عملات — امسح واحدة الأول.', true); return; }
+      say('بدور على العملة…', false);
+      resolveCoin(raw).then(function(c){
+        if (!c.mint || !c.pair) throw new Error('مش عارف أقرا العقد ده');
+        if (COINS.filter(function(x){ return x.mint === c.mint; }).length) { say(c.sym + ' موجودة في القايمة أصلاً.', true); return; }
+        COINS.push(c);
+        wlSave();
+        setCoin(c.mint);
+        UI.addcoin = false; UI.msg = ''; UI.msgErr = false;
+        paintAll();
+        refresh(c);
+      }).catch(function(err){
+        var m = String(err && err.message || err);
+        if (/^(dex |Failed to fetch|NetworkError|Load failed|fetch)/i.test(m)) m = 'معرفتش أوصل لـDexScreener، جرب تاني بعد شوية';
+        say(m, true);
+      });
+    }
+    function doDelCoin(){
+      if (COINS.length <= 1) { say2('ما ينفعش تمسح آخر عملة — لازم تفضل واحدة على الأقل.', true); return; }
+      var gone = COIN;
+      COINS = COINS.filter(function(x){ return x.mint !== gone.mint; });
+      wlSave();
+      delete STATE[gone.mint]; delete LOADING[gone.mint];
+      UI.delArm = false; UI.addcond = false;
+      COIN = COINS[0];
+      setCoin(COIN.mint);
+      paintAll();
+      refresh(COIN);
+    }
+    function doAddCond(){
+      var ms = document.getElementById('cmet'), os = document.getElementById('cop'), vs = document.getElementById('cval');
+      var m = ms ? ms.value : '', op = os ? os.value : '>=', v = vs ? vs.value : '';
+      var msg = document.getElementById('cmsg');
+      function say(t, err){ if (msg) { msg.className = 'wmsg' + (err ? ' err' : ''); msg.textContent = t; } }
+      if (v === '' || isNaN(Number(v))) { say('اكتب رقم الشرط الأول', true); return; }
+      var list = condLoad(COIN);
+      if (list.length >= 12) { say('الحد ١٢ شرط للعملة الواحدة', true); return; }
+      list.push({id:'k' + Date.now().toString(36), m:m, op:op, v:Number(v), met:false, at:null});
+      condSave(COIN, list);
+      UI.addcond = false;
+      paintData();
+      renderAddForm();
     }
 
     slot.onclick = function(ev){
-      var t = ev.target;
-      while (t && t !== slot && !(t.getAttribute && (t.getAttribute('data-coin') || t.getAttribute('data-frame')))) t = t.parentNode;
-      if (t && t !== slot && t.getAttribute && t.getAttribute('data-coin')) {
-        var sym = t.getAttribute('data-coin');
-        if (sym === COIN.sym) return;
-        if (!setCoin(sym)) return;
-        paint();            // the other coin's own state shows at once, or «مستني بيانات» only if it has never loaded
-        refresh(COIN);      // then the new coin catches up in the background
+      var t = ev.target, el = null;
+      while (t && t !== slot) {
+        if (t.getAttribute && (t.getAttribute('data-coin') || t.getAttribute('data-frame') || t.getAttribute('data-act'))) { el = t; break; }
+        t = t.parentNode;
+      }
+      if (!el) return;
+      var act = el.getAttribute('data-act');
+      if (!act && el.getAttribute('data-coin')) {
+        var id = el.getAttribute('data-coin');
+        if (id === COIN.mint) return;
+        if (!setCoin(id)) return;
+        UI.addcond = false; UI.delArm = false;
+        say2('');
+        paintAll();
+        refresh(COIN);
         return;
       }
-      var el = ev.target;
-      while (el && el !== slot && !(el.getAttribute && el.getAttribute('data-frame'))) el = el.parentNode;
-      if (!el || el === slot || !el.getAttribute) return;
-      var k = el.getAttribute('data-frame');
-      if (!k || k === frameOf(COIN)) return;
-      setFrame(COIN, k);
-      paint();
+      if (!act && el.getAttribute('data-frame')) {
+        var fk = el.getAttribute('data-frame');
+        if (!fk || fk === frameOf(COIN)) return;
+        setFrame(COIN, fk);
+        paintData();
+        return;
+      }
+      if (act === 'addcoin') { UI.addcoin = !UI.addcoin; UI.msg = ''; UI.msgErr = false; renderAddCoin(); return; }
+      if (act === 'addcoin-go') { doAddCoin(); return; }
+      if (act === 'delcoin') {
+        if (!UI.delArm) {
+          UI.delArm = true;
+          el.className = 'wbtn danger arm';
+          el.textContent = 'متأكد؟ امسح';
+          var b = el;
+          setTimeout(function(){ if (UI.delArm) { UI.delArm = false; if (b && b.parentNode) { b.className = 'wbtn danger'; b.textContent = '✕ امسح العملة'; } } }, 6000);
+          return;
+        }
+        doDelCoin();
+        return;
+      }
+      if (act === 'addcond') { UI.addcond = !UI.addcond; renderAddForm(); return; }
+      if (act === 'addcond-go') { doAddCond(); return; }
+      if (act === 'delcond') {
+        var cid = el.getAttribute('data-id');
+        condSave(COIN, condLoad(COIN).filter(function(k){ return k.id !== cid; }));
+        paintData();
+        return;
+      }
+    };
+    slot.onkeydown = function(ev){
+      if (ev.key !== 'Enter') return;
+      var id = ev.target && ev.target.id;
+      if (id === 'wca') { ev.preventDefault(); doAddCoin(); }
+      else if (id === 'cval') { ev.preventDefault(); doAddCond(); }
     };
 
-    paint();                 // instant: stored numbers first, loader only when the coin has none
+    paintAll();
     refresh(COIN);
-    setInterval(function(){ refresh(COIN); }, 60000);
+    tick();
+    setInterval(function(){ refresh(COIN); tick(); }, 60000);
   }
   function render(d){
     if (!d || d.ok === false) { fail(); return; }
+    SNAP = d;
     var at = parseAt(d.at) || parseAt(d.sheetUpdated) || parseAt(d.received_at);
     var stale = at!=null && (Date.now()-at)/60000 > 30;
     var stampTxt = at ? ('آخر تحديث ' + ago(at)) : 'وقت التحديث مش متاح';
