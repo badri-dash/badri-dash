@@ -123,6 +123,9 @@
   .scb{font-size:10.5px;border:1px solid var(--line);border-radius:99px;padding:1px 7px;color:var(--dim)}
   .scb.hi{color:var(--pos);border-color:rgba(49,196,106,.4);font-weight:700}
   .scb.was{color:var(--warn);border-color:rgba(224,166,58,.4);font-weight:700}
+  .score.p2{margin-top:10px}
+  .score.p2.hi{border-color:rgba(49,196,106,.45);background:rgba(49,196,106,.07)}
+  .score.p2 .schead b{color:var(--dim);font-weight:600}
   .wlrow.hi{background:rgba(49,196,106,.08);border-radius:8px}
   .wlrow.was{background:rgba(224,166,58,.08);border-radius:8px}
   .condbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
@@ -716,11 +719,12 @@ var MAX_ROWS = 5;
      مراقبة بس: مفيش صفقات ولا دخول من هنا. */
   var WL_MAX = 10;
   var SEED = [
-    {sym:'JELLYT', name:'JellyTerminal', dex:'PumpSwap',
+    {sym:'JELLYT', name:'JellyTerminal', dex:'PumpSwap', src:'seed',
      mint:'FYgaJcuqXyL7RWdpgUHcxc2Lx74hDUyhuvEAAMv8pump', pair:'AgxsVbL9y1CEs68JF8N5aGUTauv9QtUXqGysChfHTsmv'},
-    {sym:'Fuku', name:'Fuku-chan', dex:'PumpSwap',
+    {sym:'Fuku', name:'Fuku-chan', dex:'PumpSwap', src:'seed',
      mint:'297JBNh3p2rDuNrHMKPpEDVTN9PaVTJrNe7hA9jVpump', pair:'Bfmb69wPDMzkJ7syJk9mBoy1fvX1e53b4TuaJjxcnSfj'}
   ];
+  function isSeedMint(m){ for (var i=0;i<SEED.length;i++){ if (SEED[i].mint === m) return true; } return false; }
   var WL_KEY = 'jellyt.watchlist.v1';
   function wlClean(a){
     var out = [], seen = {};
@@ -729,7 +733,8 @@ var MAX_ROWS = 5;
       var k = String(c.mint);
       if (seen[k]) return;
       seen[k] = 1;
-      out.push({sym:String(c.sym || '?'), name:String(c.name || c.sym || ''), dex:String(c.dex || ''), mint:k, pair:String(c.pair)});
+      out.push({sym:String(c.sym || '?'), name:String(c.name || c.sym || ''), dex:String(c.dex || ''), mint:k, pair:String(c.pair),
+                src:(c.src === 'seed' || isSeedMint(k)) ? 'seed' : 'user'});
     });
     return out.slice(0, WL_MAX);
   }
@@ -1292,6 +1297,141 @@ var MAX_ROWS = 5;
     return Promise.all([j, p, k, kol]).then(function(r){ return {jup:r[0], candles:null, pool:r[1], k:r[2], kol:r[3]}; });
   }
 
+  /* ===== درجة استعداد الصعود التاني (٩ نقاط) =====
+     لنفس الحالة اللي شفتها: عملة دخلت وطلعت قمتها ونزلت وخرجت، وعايز نمسك بداية صعودها التاني.
+     النقطة ٧ اللي كانت «مفيش بيع من أكبر ١٠ حاملين» مش مقيسة عندنا (مفيش بيانات صفقات لكل محفظة)،
+     فبدالها: نسبة بيع ٥د ≤ ٤٠٪ + نسبة أعلى ١٠ حاملين ≤ ٣٠٪. */
+  var HOURLY_KEY = 'jellyt.hourly.v1.';
+  function hourlyCached(c){
+    try { var o = JSON.parse(localStorage.getItem(HOURLY_KEY + c.mint) || 'null');
+      if (o && o.at && (Date.now() - o.at) < 600000 && Array.isArray(o.list) && o.list.length) return o.list; } catch(e){}
+    return null;
+  }
+  function fetchHourly(c){
+    var cached = hourlyCached(c);
+    if (cached) return Promise.resolve(cached);
+    return fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/' + c.pair + '/ohlcv/hour?aggregate=1&limit=48', {cache:'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('gecko ' + r.status); return r.json(); })
+      .then(function(o){
+        var l = (((o||{}).data||{}).attributes||{}).ohlcv_list || [];
+        var cs = l.map(function(x){ return {t:x[0], o:x[1], h:x[2], l:x[3], c:x[4], v:x[5]}; }).sort(function(a,b){ return a.t - b.t; });
+        try { localStorage.setItem(HOURLY_KEY + c.mint, JSON.stringify({at:Date.now(), list:cs})); } catch(e){}
+        return cs;
+      }).catch(function(){ return null; });
+  }
+  function closedFor(c){
+    if (!SNAP || !Array.isArray(SNAP.closed)) return null;
+    for (var i=0;i<SNAP.closed.length;i++){
+      var x = SNAP.closed[i];
+      if (x && ((x.mint && String(x.mint) === c.mint) || (x.sym && String(x.sym) === c.sym))) return x;
+    }
+    return null;
+  }
+  function peakOf(c, x){
+    var cl = closedFor(c);
+    var p = cl ? nz(cl.peak_px) : null;
+    if (p != null && p > 0) return p;
+    var h = x && x.hourly;
+    if (Array.isArray(h) && h.length){
+      var mx = null;
+      h.forEach(function(k){ var v = nz(k.h); if (v != null && (mx == null || v > mx)) mx = v; });
+      return mx;
+    }
+    return null;
+  }
+  var PUMP_CRITERIA = [
+    {k:'closed', short:'خرجت', label:'العملة كانت في الشيت وخرجت (صفقة مقفولة)',
+     get:function(c,x){ var cl = closedFor(c); if (!cl) return null; return {on:true, txt: cl.closed_at ? ('خرجت ' + (cairoTime(cl.closed_at) || '')) : 'صفقة مقفولة'}; }},
+    {k:'drop', short:'نزلت ٦٠٪', label:'نزلت ٦٠٪ أو أكتر من قمتها',
+     get:function(c,x){
+       var px = x.d ? nz(x.d.price) : null, peak = peakOf(c, x);
+       if (px == null || peak == null || peak <= 0) return null;
+       var d = (peak - px) / peak * 100;
+       return {on: d >= 60, txt: arNum(Math.round(d)) + '% تحت القمة'};
+     }},
+    {k:'stop', short:'وقفت تنزل', label:'مفيش قاع جديد في آخر ٥ دقايق والسعر فوق القاع ١٠٪',
+     get:function(c,x){
+       var cs = (x.aux && x.aux.candles && x.aux.candles['5m']) || null;
+       var px = x.d ? nz(x.d.price) : null;
+       if (!cs || cs.length < 6 || px == null) return null;
+       var tail = cs.slice(-12);
+       var trough = null, idx = -1;
+       tail.forEach(function(k, i){ var v = nz(k.l); if (v != null && (trough == null || v < trough)) { trough = v; idx = i; } });
+       if (trough == null || trough <= 0) return null;
+       var last = tail[tail.length - 1];
+       var newLow = nz(last.l) != null && Number(last.l) <= trough;
+       var above = (px - trough) / trough * 100;
+       return {on: (!newLow && above >= 10), txt: (newLow ? 'لسه بتعمل قاع' : (arNum(Math.round(above)) + '% فوق القاع'))};
+     }},
+    {k:'liqup', short:'سيولة راجعة', label:'السيولة رجعت تزيد ٥ دقايق ≥ +١٪',
+     get:function(c,x){
+       var s5 = (x.aux && x.aux.jup) ? x.aux.jup.s5 : null;
+       var v = s5 ? nz(s5.liquidityChange) : null;
+       return v == null ? null : {on: v >= 1, txt: pct1(v)};
+     }},
+    {k:'kol', short:'KOL رجع', label:'محفظة KOL اشترت في آخر ساعة',
+     get:function(c,x){
+       var o = (x.aux && x.aux.kol && x.aux.kol.ok) ? x.aux.kol : null;
+       if (!o || !o.buys) return null;
+       var v = nz(o.buys.wallets);
+       return v == null ? null : {on: v >= 1, txt: arNum(v) + ' محفظة'};
+     }},
+    {k:'hold', short:'حاملين مش بينزلوا', label:'الحاملين لسه مش بينزلوا (٥د ≥ ٠٪)',
+     get:function(c,x){
+       var s5 = (x.aux && x.aux.jup) ? x.aux.jup.s5 : null;
+       var v = s5 ? nz(s5.holderChange) : null;
+       return v == null ? null : {on: v >= 0, txt: pct1(v)};
+     }},
+    {k:'sell', short:'مفيش بيع كبير', label:'صفقات البيع ٥د ≤ ٤٠٪ وأعلى ١٠ حاملين ≤ ٣٠٪',
+     get:function(c,x){
+       var t = (x.aux && x.aux.pool && x.aux.pool.tx) ? x.aux.pool.tx.m5 : null;
+       var a = (x.aux && x.aux.jup) ? x.aux.jup.audit : null;
+       if (!t || !a) return null;
+       var b = nz(t.buys), s2 = nz(t.sells), top = nz(a.topHoldersPercentage);
+       if (b == null || s2 == null || top == null || (b + s2) <= 0) return null;
+       var share = s2 / (b + s2) * 100;
+       return {on: (share <= 40 && top <= 30), txt: 'بيع ' + arNum(Math.round(share)) + '% · أعلى ١٠ ' + arNum(Math.round(top)) + '%'};
+     }},
+    {k:'agecap', short:'عمر وكاب', label:'العمر < ٢٤ ساعة والكاب > ٣٠ ألف',
+     get:function(c,x){
+       var h = ageHours(x), cap = x.d ? nz(x.d.mcap) : null;
+       if (h == null || cap == null) return null;
+       return {on: (h < 24 && cap > 30000), txt: arNum(Math.round(h)) + ' ساعة · ' + money2(cap)};
+     }},
+    {k:'vol', short:'فوليوم رجع', label:'فوليوم ٥د > ٢× متوسط ٣٠ دقيقة',
+     get:function(c,x){
+       var v = (x.aux && x.aux.pool) ? x.aux.pool.vol : null;
+       if (!v) return null;
+       var v5 = nz(v.m5), v30 = nz(v.m30);
+       if (v5 == null || v30 == null || v30 <= 0) return null;
+       var avg = v30 / 6, ratio = avg > 0 ? (v5 / avg) : null;
+       if (ratio == null) return null;
+       return {on: ratio >= 2, txt: '×' + ratio.toFixed(1)};
+     }}
+  ];
+  function pumpFor(c, st){
+    var x = st || {}, items = [], pts = 0, unknown = 0;
+    PUMP_CRITERIA.forEach(function(k){
+      var r = null;
+      try { r = k.get(c, x); } catch(e){ r = null; }
+      if (r == null) unknown++;
+      if (r && r.on) pts++;
+      items.push({k:k.k, short:k.short, label:k.label, on: !!(r && r.on), unknown: r == null, txt: (r && r.txt) || ''});
+    });
+    return {pts:pts, items:items, unknown:unknown, of:PUMP_CRITERIA.length};
+  }
+  var LOG_KEY = 'jellyt.scoreslog.v1';
+  function logLoad(){ try { var a = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+  // بنسجل أول مرة كل درجة تعدّ خطها، عشان بعد كام يوم نقارن أي درجة بتسبق التحرك فعلاً
+  function logCross(c, kind, pts, of){
+    var a = logLoad(), now = Date.now();
+    for (var i=0;i<a.length;i++){
+      if (a[i] && a[i].mint === c.mint && a[i].kind === kind && (now - a[i].t) < 6*3600*1000) return;
+    }
+    a.push({t:now, mint:c.mint, sym:c.sym, kind:kind, pts:pts, of:of});
+    if (a.length > 300) a = a.slice(-300);
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(a)); } catch(e){}
+  }
   var SCORES = {};
   function scoreOf(c){
     if (SCORES[c.mint]) return SCORES[c.mint];
@@ -1323,6 +1463,7 @@ var MAX_ROWS = 5;
         var c = o.c, st = stateFor(c), d = st && st.d, on = c.mint === COIN.mint;
         var e = condEval(c, st || {});
         var hist = scoreNote(c, o.s.pts);
+        if (o.s.pts >= 8) logCross(c, 'entry', o.s.pts, 10);
         var wasHigh = !!(hist.hitAt && o.s.pts < 8);
         var cls = o.s.pts >= 8 ? ' hi' : (wasHigh ? ' was' : '');
         var badge = '<span class="scb ' + (o.s.pts >= 8 ? 'hi' : (wasHigh ? 'was' : 'lo')) + '">' + arNum(o.s.pts) + '/١٠</span> ';
@@ -1332,6 +1473,31 @@ var MAX_ROWS = 5;
           + '<div class="l"><b>' + esc(c.sym) + '</b><span>' + esc(sub) + '</span></div>'
           + '<div class="r">' + extra + badge + '<span class="dim">' + (d ? money2(d.mcap) : '—') + '</span></div></div>';
       }).join('');
+    }
+    function logHTML(){
+      var a = logLoad().slice(-6).reverse();
+      if (!a.length) return '';
+      return '<div class="condbox"><h2>لوج الإشارات <span class="hint">أول مرة كل درجة تعدّ الخط</span></h2>'
+        + a.map(function(e){
+            var nm = e.kind === 'pump' ? 'صعود تاني' : 'دخول أول';
+            return '<div class="crow"><div class="cl"><b>' + esc(e.sym || '') + ' · ' + nm + '</b><span>' + (cairoTime(new Date(e.t).toISOString()) || '') + '</span></div>'
+              + '<div class="cv"><span class="scb ' + (e.kind === 'pump' ? 'was' : 'hi') + '">' + arNum(e.pts) + '/' + arNum(e.of) + '</span></div></div>';
+          }).join('') + '</div>';
+    }
+    function pumpHTML(){
+      var st = stateFor(COIN) || {};
+      var p = pumpFor(COIN, st);
+      var cls = p.pts >= 7 ? 'hi' : '';
+      if (p.pts >= 7) logCross(COIN, 'pump', p.pts, p.of);
+      var chips = p.items.map(function(it){
+        var t = it.unknown ? '؟' : (it.on ? '✓' : '✕');
+        return '<span class="scchip' + (it.on ? ' on' : '') + (it.unknown ? ' unk' : '') + '" title="' + esc(it.label + (it.txt ? ' — ' + it.txt : '')) + '">' + t + ' ' + esc(it.short) + '</span>';
+      }).join('');
+      var miss = p.items.filter(function(it){ return !it.on && !it.unknown; }).map(function(it){ return it.short + (it.txt ? (' (' + it.txt + ')') : ''); });
+      var missTxt = miss.length ? (' · ناقص: ' + miss.slice(0, 4).join(' · ') + (miss.length > 4 ? (' · و' + arNum(miss.length - 4)) : '')) : '';
+      return '<div class="score p2 ' + cls + '"><div class="schead"><b>استعداد الصعود التاني</b><span class="scpts">' + arNum(p.pts) + '<small>/' + arNum(p.of) + '</small></span></div>'
+        + '<div class="scchips">' + chips + '</div>'
+        + '<div class="scnote">' + esc(p.pts >= 7 ? 'قريبة من إشارة صعود تاني' : 'لسه مكملش شروط الصعود التاني') + esc(missTxt) + '</div></div>';
     }
     function scoreHTML(){
       var s = scoreOf(COIN), o = scoreNote(COIN, s.pts);
@@ -1348,9 +1514,10 @@ var MAX_ROWS = 5;
       else note = 'مش وصل ٨ لسه';
       var miss = s.items.filter(function(it){ return !it.on && !it.unknown; }).map(function(it){ return it.short + (it.txt ? (' (' + it.txt + ')') : ''); });
       var missTxt = miss.length ? (' · ناقص: ' + miss.slice(0, 4).join(' · ') + (miss.length > 4 ? (' · و' + arNum(miss.length - 4)) : '')) : '';
-      return '<div class="score ' + cls + '"><div class="schead"><b>درجة القرب</b><span class="scpts">' + arNum(s.pts) + '<small>/١٠</small> ' + tr + '</span></div>'
+      return '<div class="score ' + cls + '"><div class="schead"><b>درجة الدخول الأولى</b><span class="scpts">' + arNum(s.pts) + '<small>/١٠</small> ' + tr + '</span></div>'
         + '<div class="scchips">' + chips + '</div>'
-        + '<div class="scnote">' + esc(note) + esc(missTxt) + '</div></div>';
+        + '<div class="scnote">' + esc(note) + esc(missTxt) + '</div></div>'
+        + pumpHTML();
     }
     function alertsHTML(){
       var out = [];
@@ -1429,6 +1596,7 @@ var MAX_ROWS = 5;
       el = document.getElementById('wlcondlist'); if (el) el.innerHTML = condListHTML();
       el = document.getElementById('wlscore'); if (el) el.innerHTML = scoreHTML();
       el = document.getElementById('wlcard'); if (el) el.innerHTML = cardHTML();
+      el = document.getElementById('wllog'); if (el) el.innerHTML = logHTML();
     }
     function paintAll(){
       slot.innerHTML = '<section><h2>المراقبة <span class="hint">مراقبة بس · ' + arNum(COINS.length) + ' من ' + arNum(WL_MAX) + '</span></h2>'
@@ -1438,7 +1606,8 @@ var MAX_ROWS = 5;
         + '<div id="wladdcoin"></div><div id="wlalerts"></div><div id="wltabs"></div>'
         + '<div id="wlrows"></div><div id="wlscore"></div><div id="wlcard"></div>'
         + '<div class="condbox"><h2>شروط المراقبة <span class="hint">' + esc(COIN.sym) + '</span></h2>'
-        + '<div id="wlcondlist"></div><div id="wladdform"></div></div></section>';
+        + '<div id="wlcondlist"></div><div id="wladdform"></div></div>'
+        + '<div id="wllog"></div></section>';
       paintData();
       renderAddCoin();
       renderAddForm();
@@ -1448,12 +1617,12 @@ var MAX_ROWS = 5;
       if (!c || LOADING[c.mint]) return;
       LOADING[c.mint] = true;
       var tb = document.getElementById('wltabs'); if (tb) tb.innerHTML = tabsHTML();
-      Promise.all([fetchDex(c), fetchAux(c)]).then(function(r){
-        var d = r[0], aux = r[1];
+      Promise.all([fetchDex(c), fetchAux(c), fetchHourly(c)]).then(function(r){
+        var d = r[0], aux = r[1], hourly = r[2];
         try { localStorage.setItem(dexKey(c), JSON.stringify(d)); } catch(e){}
         try { localStorage.setItem('jellyt.aux.v1.' + c.mint, JSON.stringify({at:Date.now(), aux:aux})); } catch(e){}
         histPush(c, d, aux);
-        STATE[c.mint] = {d:d, aux:aux, stale:false};
+        STATE[c.mint] = {d:d, aux:aux, hourly:hourly, stale:false};
         LOADING[c.mint] = false;
         if (c.mint === COIN.mint) paintData();
       }).catch(function(){
@@ -1502,6 +1671,18 @@ var MAX_ROWS = 5;
           changed = true;
         });
         if (changed) paintData();
+        // عملة اتضافت باللزق وعمرها عدّى ٢٤ ساعة تتشال لوحدها، عشان القايمة متتخنش بعملات ميتة
+        var dead = list.filter(function(c){ return c.src !== 'seed' && (function(h){ return h != null && h > 24; })(ageHours(STATE[c.mint] || {})); });
+        if (dead.length && COINS.length > dead.length){
+          dead.forEach(function(c){ delete STATE[c.mint]; delete LOADING[c.mint]; });
+          COINS = COINS.filter(function(c){ return dead.indexOf(c) < 0; });
+          wlSave();
+          var wasSel = dead.some(function(c){ return c.mint === COIN.mint; });
+          if (wasSel) { COIN = COINS[0]; setCoin(COIN.mint); }
+          paintAll();
+          say2('اتشالت تلقائيًا (عدّت ٢٤ ساعة): ' + dead.map(function(c){ return c.sym; }).join(' · '));
+          if (wasSel) refresh(COIN);
+        }
       }).catch(function(){});
       rotateAux();
     }
@@ -1516,6 +1697,7 @@ var MAX_ROWS = 5;
       resolveCoin(raw).then(function(c){
         if (!c.mint || !c.pair) throw new Error('مش عارف أقرا العقد ده');
         if (COINS.filter(function(x){ return x.mint === c.mint; }).length) { say(c.sym + ' موجودة في القايمة أصلاً.', true); return; }
+        c.src = 'user';
         COINS.push(c);
         wlSave();
         setCoin(c.mint);
