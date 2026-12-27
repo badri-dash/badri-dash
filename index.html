@@ -1751,6 +1751,8 @@ var MAX_ROWS = 5;
     }
     var AUX_BUSY = {};
     // بيانات الحاملين والمؤثرين محتاجة نداء لكل عملة: واحدة كل دورة بالدور، الأقدم الأول
+    // كل العملات بتتحدث في نفس الدورة (كل دقيقة)، مش واحدة بالدور: الأسعار والكاب في نداء واحد مجمّع،
+    // وكل عملة بتاخد نداء صغير لحالها للحاملين والمؤثرين وعمر البول. اللي اتحدّث في آخر ٥٥ ثانية بيتخطى.
     function rotateAux(){
       var cands = COINS.filter(function(c){ return c.mint !== COIN.mint && !AUX_BUSY[c.mint]; });
       if (!cands.length) return;
@@ -1761,16 +1763,18 @@ var MAX_ROWS = 5;
         if (B == null) return 1;
         return A - B;
       });
-      var c = cands[0], at = auxAt(c);
-      if (at != null && (Date.now() - at) < 90000) return;
-      AUX_BUSY[c.mint] = true;
-      fetchAuxLight(c).then(function(aux){
-        try { localStorage.setItem('jellyt.aux.v1.' + c.mint, JSON.stringify({at:Date.now(), aux:aux})); } catch(e){}
-        var st = STATE[c.mint];
-        if (st) st.aux = aux; else STATE[c.mint] = {d:storedReading(c), aux:aux, stale:false};
-        AUX_BUSY[c.mint] = false;
-        paintData();
-      }).catch(function(){ AUX_BUSY[c.mint] = false; });
+      cands.forEach(function(c){
+        var at = auxAt(c);
+        if (at != null && (Date.now() - at) < 55000) return;
+        AUX_BUSY[c.mint] = true;
+        fetchAuxLight(c).then(function(aux){
+          try { localStorage.setItem('jellyt.aux.v1.' + c.mint, JSON.stringify({at:Date.now(), aux:aux})); } catch(e){}
+          var st = STATE[c.mint];
+          if (st) st.aux = aux; else STATE[c.mint] = {d:storedReading(c), aux:aux, stale:false};
+          AUX_BUSY[c.mint] = false;
+          paintData();
+        }).catch(function(){ AUX_BUSY[c.mint] = false; });
+      });
     }
     function tick(){
       var list = COINS.slice();
