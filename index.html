@@ -1327,21 +1327,30 @@ var MAX_ROWS = 5;
     }
     return null;
   }
+  // القمة: من صف الصفقة المقفولة لو الرقم متسق مع السوق، وإلا من شمعات الساعة (٤٨ ساعة).
+  // فيه صفوف في الشيت peak_px بتاعها غلط بوحدات تانية (مثال حقيقي: قمة ١.٨٣٨ وخروج ٠.٠٠٠٥٥)،
+  // فبنرفض أي قمة بعيدة أكتر من ٣ أضعاف أعلى سعر في آخر ٤٨ ساعة.
   function peakOf(c, x){
     var cl = closedFor(c);
-    var p = cl ? nz(cl.peak_px) : null;
-    if (p != null && p > 0) return p;
-    var h = x && x.hourly;
+    var cp = cl ? nz(cl.peak_px) : null;
+    var hp = null, h = x && x.hourly;
     if (Array.isArray(h) && h.length){
-      var mx = null;
-      h.forEach(function(k){ var v = nz(k.h); if (v != null && (mx == null || v > mx)) mx = v; });
-      return mx;
+      h.forEach(function(k){ var v = nz(k.h); if (v != null && (hp == null || v > hp)) hp = v; });
     }
-    return null;
+    if (hp != null && hp > 0){
+      if (cp != null && cp > 0 && cp <= hp * 3 && cp >= hp * 0.5) return Math.max(cp, hp);
+      return hp;
+    }
+    return (cp != null && cp > 0) ? cp : null;
   }
   var PUMP_CRITERIA = [
     {k:'closed', short:'خرجت', label:'العملة كانت في الشيت وخرجت (صفقة مقفولة)',
-     get:function(c,x){ var cl = closedFor(c); if (!cl) return null; return {on:true, txt: cl.closed_at ? ('خرجت ' + (cairoTime(cl.closed_at) || '')) : 'صفقة مقفولة'}; }},
+     get:function(c,x){
+       var cl = closedFor(c);
+       if (!cl) return null;
+       var when = cl.closed_at ? (cairoTime(cl.closed_at) || '') : '';
+       return {on:true, txt: when ? ('خرجت ' + when) : 'صفقة مقفولة'};
+     }},
     {k:'drop', short:'نزلت ٦٠٪', label:'نزلت ٦٠٪ أو أكتر من قمتها',
      get:function(c,x){
        var px = x.d ? nz(x.d.price) : null, peak = peakOf(c, x);
