@@ -124,6 +124,8 @@
   .scb.hi{color:var(--pos);border-color:rgba(49,196,106,.4);font-weight:700}
   .scb.was{color:var(--warn);border-color:rgba(224,166,58,.4);font-weight:700}
   .agechip{display:inline-block;font-size:11px;color:var(--warn);border:1px solid rgba(224,166,58,.4);background:rgba(224,166,58,.08);border-radius:99px;padding:2px 9px;margin:8px 0 0}
+  .agec{display:inline-block;font-size:10px;color:var(--warn);border:1px solid rgba(224,166,58,.35);border-radius:99px;padding:0 6px;margin-inline-start:6px;vertical-align:middle;line-height:1.7}
+  .rst{display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid rgba(224,166,58,.3);background:rgba(224,166,58,.06);border-radius:8px;padding:7px 10px;margin:6px 0 8px;font-size:12px;color:var(--warn)}
   .score.p2{margin-top:10px}
   .score.p2.hi{border-color:rgba(49,196,106,.45);background:rgba(49,196,106,.07)}
   .score.p2 .schead b{color:var(--dim);font-weight:600}
@@ -1510,8 +1512,10 @@ var MAX_ROWS = 5;
         var badge = '<span class="scb ' + (o.s.pts >= 8 ? 'hi' : (wasHigh ? 'was' : 'lo')) + '">' + arNum(o.s.pts) + '/١٠</span> ';
         var extra = e.met.length ? ('<span class="chip neg">' + arNum(e.met.length) + ' شرط</span> ') : '';
         var sub = d ? (pxTxt(d.price) + ' · ٢٤س ' + pct1(d.chg ? d.chg.h24 : null) + ' · ١س ' + pct1(d.chg ? d.chg.h1 : null)) : 'لسه مفيش قراءة';
+        var ah = ageHours(st);
+        var oldc = (ah != null && ah > 24) ? ('<span class="agec">أقدم من ٢٤س</span>') : '';
         return '<div class="row col wlrow' + (on?' on':'') + cls + '" data-coin="' + esc(c.mint) + '">'
-          + '<div class="l"><b>' + esc(c.sym) + '</b><span>' + esc(sub) + '</span></div>'
+          + '<div class="l"><b>' + esc(c.sym) + '</b>' + oldc + '<span>' + esc(sub) + '</span></div>'
           + '<div class="r">' + extra + badge + '<span class="dim">' + (d ? money2(d.mcap) : '—') + '</span></div></div>';
       }).join('');
     }
@@ -1630,6 +1634,53 @@ var MAX_ROWS = 5;
       var el = document.getElementById('wmsg2');
       if (el) { el.className = 'wmsg' + (err ? ' err' : ''); el.textContent = t || ''; }
     }
+    // عملات كانت في القايمة واتشالت: أثرها لسه في المتصفح (مفاتيحها) — نعرض استرجاع بدل ما يكتب العقود تاني
+    var ORPH_PRE = ['jellyt.dex.last.v1.','jellyt.aux.v1.','jellyt.candles.v2.','jellyt.hourly.v1.','jellyt.score.v1.'];
+    function orphanMints(){
+      var inList = {}, seen = {}, out = [];
+      COINS.forEach(function(c){ inList[c.mint] = 1; });
+      for (var i=0;i<localStorage.length;i++){
+        var k = '';
+        try { k = localStorage.key(i) || ''; } catch(e){ continue; }
+        for (var p=0;p<ORPH_PRE.length;p++){
+          if (k.indexOf(ORPH_PRE[p]) === 0){
+            var m = k.slice(ORPH_PRE[p].length);
+            if (m && !inList[m] && !seen[m]) { seen[m] = 1; out.push(m); }
+            break;
+          }
+        }
+      }
+      return out;
+    }
+    function restoreHTML(){
+      var o = orphanMints();
+      if (!o.length || COINS.length >= WL_MAX) return '';
+      return '<div class="rst"><span>فيه ' + arNum(o.length) + ' عملة كانت في القايمة واتشالت</span>'
+        + '<button class="wbtn" data-act="restore">' + (UI.restoring ? 'بسترجع…' : 'استرجعهم') + '</button></div>';
+    }
+    function doRestore(){
+      if (UI.restoring) return;
+      var o = orphanMints(), room = WL_MAX - COINS.length;
+      if (!o.length || room <= 0) return;
+      var take = o.slice(0, room), done = 0;
+      UI.restoring = true; paintData();
+      var chain = Promise.resolve();
+      take.forEach(function(mint){
+        chain = chain.then(function(){
+          if (COINS.length >= WL_MAX) return;
+          return resolveCoin(mint).then(function(c){
+            if (!c || !c.mint || !c.pair) return;
+            if (COINS.filter(function(x){ return x.mint === c.mint; }).length) return;
+            c.src = 'user'; COINS.push(c); done++;
+          }).catch(function(){});
+        });
+      });
+      chain.then(function(){
+        UI.restoring = false;
+        if (done) { wlSave(); paintAll(); refresh(COIN); }
+        else paintData();
+      });
+    }
     function paintData(){
       SCORES = {};
       var el;
@@ -1639,6 +1690,7 @@ var MAX_ROWS = 5;
       el = document.getElementById('wlcondlist'); if (el) el.innerHTML = condListHTML();
       el = document.getElementById('wlscore'); if (el) el.innerHTML = scoreHTML();
       el = document.getElementById('wlcard'); if (el) el.innerHTML = cardHTML();
+      el = document.getElementById('wlrestore'); if (el) el.innerHTML = restoreHTML();
       el = document.getElementById('wllog'); if (el) el.innerHTML = logHTML();
     }
     function paintAll(){
@@ -1647,7 +1699,7 @@ var MAX_ROWS = 5;
         + '<button class="wbtn danger" data-act="delcoin">✕ امسح العملة</button></div>'
         + '<div class="wmsg" id="wmsg2"></div>'
         + '<div id="wladdcoin"></div><div id="wlalerts"></div><div id="wltabs"></div>'
-        + '<div id="wlrows"></div><div id="wlscore"></div><div id="wlcard"></div>'
+        + '<div id="wlrows"></div><div id="wlrestore"></div><div id="wlscore"></div><div id="wlcard"></div>'
         + '<div class="condbox"><h2>شروط المراقبة <span class="hint">' + esc(COIN.sym) + '</span></h2>'
         + '<div id="wlcondlist"></div><div id="wladdform"></div></div>'
         + '<div id="wllog"></div></section>';
@@ -1807,6 +1859,7 @@ var MAX_ROWS = 5;
         doDelCoin();
         return;
       }
+      if (act === 'restore') { doRestore(); return; }
       if (act === 'addcond') { UI.addcond = !UI.addcond; renderAddForm(); return; }
       if (act === 'addcond-go') { doAddCond(); return; }
       if (act === 'delcond') {
