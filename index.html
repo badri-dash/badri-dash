@@ -995,6 +995,7 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">مشترين فريدين '+fl+'</span><span class="v">'+buyersTxt+'</span></div>'
       + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
       + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
+      + '<div class="wi"><span class="k">صفقات آخر ٥ دقايق</span><span class="v">'+(function(){ var n = txNow(d); if (n == null) return 'غير متاح'; var pr = txNote(c, n); var ar2 = (pr != null && n > pr) ? '▲' : ((pr != null && n < pr) ? '▼' : ''); return ints(n) + ' · ' + ints(Math.round(n/5)) + '/دقيقة' + (ar2 ? (' ' + ar2) : '') + (pr != null ? (' من ' + ints(pr)) : ''); })()+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
       + '<div class="wi"><span class="k">الـ k ('+esc(c.sym)+'·SOL)</span><span class="v">'+kTxt+'</span></div>'
       + '<div class="wi"><span class="k">مؤثرين دخلوا · '+kolPeriod+'</span><span class="v">'+kolIn+'</span></div>'
@@ -1200,6 +1201,28 @@ var MAX_ROWS = 5;
       items.push({k:k.k, short:k.short, label:k.label, on: !!(r && r.on), unknown: r == null, txt: (r && r.txt) || ''});
     });
     return {pts:pts, items:items, unknown:unknown, of:CRITERIA.length};
+  }
+  // صفقات آخر ٥ دقايق: بنحفظ قراءة كل دقيقة عشان نقارن باللي قبلها (مش بنحسبها نقطة في الدرجة)
+  var TX_KEY = 'jellyt.tx.v1.';
+  function txNow(d){
+    var m5 = d && d.txns && d.txns.m5;
+    if (!m5) return null;
+    var b = Number(m5.buys) || 0, sl = Number(m5.sells) || 0;
+    return b + sl;
+  }
+  function txNote(c, n){
+    var o = {h:[]}, now = Date.now();
+    try { var j = JSON.parse(localStorage.getItem(TX_KEY + c.mint) || 'null'); if (j && Array.isArray(j.h)) o = j; } catch(e){}
+    o.h = o.h.filter(function(x){ return (now - x.t) <= 15*60000; });
+    var last = o.h.length ? o.h[o.h.length-1] : null;
+    var prev = null;
+    for (var i = o.h.length-1; i >= 0; i--){ if ((now - o.h[i].t) >= 4*60000) { prev = o.h[i].n; break; } }
+    if (!last || last.n !== n || (now - last.t) > 45000){
+      if (last && (now - last.t) <= 45000) o.h[o.h.length-1] = {t:last.t, n:n};
+      else o.h.push({t:now, n:n});
+      try { localStorage.setItem(TX_KEY + c.mint, JSON.stringify(o)); } catch(e){}
+    }
+    return prev;
   }
   var ENTRY_OF = CRITERIA.length;   // ٩
   var HIT = 7;                      // حد الإبراز: أي درجة توصل ٧ تلفت النظر
@@ -1505,11 +1528,12 @@ var MAX_ROWS = 5;
       var arr = COINS.map(function(c, i){
         var sc = scoreOf(c), st = stateFor(c) || {};
         var p = pumpFor(c, st);
-        return {c:c, i:i, s:sc, p:p, hot: (sc.pts >= HIT || p.pts >= HIT)};
+        var tn = txNow(st.d);
+        return {c:c, i:i, s:sc, p:p, tx:(tn == null ? -1 : tn), hot: (sc.pts >= HIT || p.pts >= HIT)};
       });
       arr.sort(function(a,b){
         if (a.hot !== b.hot) return a.hot ? -1 : 1;
-        return (b.s.pts - a.s.pts) || (b.p.pts - a.p.pts) || (a.i - b.i);
+        return (b.s.pts - a.s.pts) || (b.p.pts - a.p.pts) || (b.tx - a.tx) || (a.i - b.i);
       });
       return arr;
     }
