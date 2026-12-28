@@ -1519,6 +1519,38 @@ var MAX_ROWS = 5;
   var LOG_KEY = 'jellyt.scoreslog.v1';
   function logLoad(){ try { var a = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
   // بنسجل أول مرة كل درجة تعدّ خطها، عشان بعد كام يوم نقارن أي درجة بتسبق التحرك فعلاً
+  /* لوج الإشارات بقى على السيرفر (D1 عند الوركر) عشان يفضل معاه على أي جهاز.
+     لو النداء فشل بنرجع للي في المتصفح، والصفحة ما بتقفش. */
+  var SIG = {ok:false, list:null, at:0};
+  function sigFetch(){
+    return fetch(WORKER + '/signals?limit=20', {cache:'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('sig ' + r.status); return r.json(); })
+      .then(function(j){
+        if (!j || !j.ok || !Array.isArray(j.signals)) throw new Error('sig shape');
+        SIG = {ok:true, list:j.signals, at:Date.now()};
+        return SIG.list;
+      })
+      .catch(function(){ SIG.ok = false; return null; });
+  }
+  function sigHit(mint, kind, withinMs){
+    if (!SIG.ok || !SIG.list) return null;
+    var now = Date.now();
+    for (var i=0;i<SIG.list.length;i++){
+      var e = SIG.list[i];
+      if (e && e.mint === mint && e.kind === kind && (now - Number(e.at)) < withinMs) return e;
+    }
+    return null;
+  }
+  function sigPost(c, kind, pts, of){
+    try {
+      fetch(WORKER + '/signal', {method:'POST', cache:'no-store', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({mint:c.mint, sym:c.sym, kind:kind, score:pts, of:of})})
+        .then(function(r){ return r.json(); })
+        .then(function(){ return sigFetch(); })
+        .then(function(){ try { paintData(); } catch(e){} })
+        .catch(function(){});
+    } catch(e){}
+  }
   function logCross(c, kind, pts, of){
     var a = logLoad(), now = Date.now();
     for (var i=0;i<a.length;i++){
@@ -1527,6 +1559,7 @@ var MAX_ROWS = 5;
     a.push({t:now, mint:c.mint, sym:c.sym, kind:kind, pts:pts, of:of});
     if (a.length > 300) a = a.slice(-300);
     try { localStorage.setItem(LOG_KEY, JSON.stringify(a)); } catch(e){}
+    sigPost(c, kind, pts, of);
   }
   var SCORES = {};
   function scoreOf(c){
@@ -1569,7 +1602,8 @@ var MAX_ROWS = 5;
         var hist = scoreNote(c, o.s.pts);
         if (o.s.pts >= HIT) logCross(c, 'entry', o.s.pts, ENTRY_OF);
         if (o.p.pts >= HIT) logCross(c, 'pump', o.p.pts, o.p.of);
-        var wasHigh = !!(hist.hitAt && o.s.pts < HIT);
+        var srvHit = sigHit(c.mint, 'entry', 24*3600*1000);
+        var wasHigh = (o.s.pts < HIT) && !!(srvHit || hist.hitAt);
         var cls = o.hot ? ' hi' : (wasHigh ? ' was' : '');
         var dot = o.hot ? '<i class="hotdot"></i>' : '';
         var badge = '<span class="scb ' + (o.s.pts >= HIT ? 'hi' : (wasHigh ? 'was' : 'lo')) + '">' + arNum(o.s.pts) + '/' + arNum(ENTRY_OF) + '</span> ';
@@ -1584,13 +1618,18 @@ var MAX_ROWS = 5;
       }).join('');
     }
     function logHTML(){
-      var a = logLoad().slice(-6).reverse();
+      var srv = SIG.ok && SIG.list;
+      var a = srv ? SIG.list.slice(0, 6) : logLoad().slice(-6).reverse();
       if (!a.length) return '';
-      return '<div class="condbox"><h2>لوج الإشارات <span class="hint">أول مرة كل درجة تعدّ الخط</span></h2>'
+      var hint = srv ? 'محفوظ على السيرفر · بيتفتح من أي جهاز' : 'من المتصفح ده بس · السيرفر مش رادّ دلوقتي';
+      return '<div class="condbox"><h2>لوج الإشارات <span class="hint">' + hint + '</span></h2>'
         + a.map(function(e){
             var nm = e.kind === 'pump' ? 'صعود تاني' : 'دخول أول';
-            return '<div class="crow"><div class="cl"><b>' + esc(e.sym || '') + ' · ' + nm + '</b><span>' + (cairoTime(new Date(e.t).toISOString()) || '') + '</span></div>'
-              + '<div class="cv"><span class="scb ' + (e.kind === 'pump' ? 'was' : 'hi') + '">' + arNum(e.pts) + '/' + arNum(e.of) + '</span></div></div>';
+            var t = (e.at != null) ? Number(e.at) : Number(e.t);
+            var pts = (e.score != null) ? Number(e.score) : Number(e.pts);
+            var of = (e.of_n != null) ? Number(e.of_n) : Number(e.of);
+            return '<div class="crow"><div class="cl"><b>' + esc(e.sym || '') + ' · ' + nm + '</b><span>' + (cairoTime(new Date(t).toISOString()) || '') + '</span></div>'
+              + '<div class="cv"><span class="scb ' + (e.kind === 'pump' ? 'was' : 'hi') + '">' + arNum(pts) + '/' + arNum(of) + '</span></div></div>';
           }).join('') + '</div>';
     }
     function pumpHTML(){
@@ -1611,15 +1650,17 @@ var MAX_ROWS = 5;
     function scoreHTML(){
       var s = scoreOf(COIN), o = scoreNote(COIN, s.pts);
       var tr = trendOf(o, s.pts);
-      var cls = s.pts >= HIT ? 'hi' : (o.hitAt ? 'was' : 'lo');
+      var srvHit2 = sigHit(COIN.mint, 'entry', 24*3600*1000);
+      var hitAt = srvHit2 ? Number(srvHit2.at) : (o.hitAt || null);
+      var cls = s.pts >= HIT ? 'hi' : (hitAt ? 'was' : 'lo');
       var chips = s.items.map(function(it){
         var t = it.unknown ? '؟' : (it.on ? '✓' : '✕');
         return '<span class="scchip' + (it.on ? ' on' : '') + (it.unknown ? ' unk' : '') + '" title="' + esc(it.label + (it.txt ? ' — ' + it.txt : '')) + '">' + t + ' ' + esc(it.short) + '</span>';
       }).join('');
       var note;
-      var mins = o.hitAt ? Math.round((Date.now() - o.hitAt) / 60000) : null;
+      var mins = hitAt ? Math.round((Date.now() - hitAt) / 60000) : null;
       if (s.pts >= HIT) note = 'وصل ' + arNum(HIT) + '/' + arNum(ENTRY_OF) + ' ' + (mins != null ? ('من ' + arNum(mins) + ' دقيقة') : 'دلوقتي');
-      else if (o.hitAt) note = 'كان وصل ' + arNum(HIT) + '/' + arNum(ENTRY_OF) + ' من ' + arNum(mins) + ' دقيقة، ونزل';
+      else if (hitAt) note = 'كان وصل ' + arNum(HIT) + '/' + arNum(ENTRY_OF) + ' من ' + arNum(mins) + ' دقيقة، ونزل';
       else note = 'مش وصل ' + arNum(HIT) + ' لسه';
       var miss = s.items.filter(function(it){ return !it.on && !it.unknown; }).map(function(it){ return it.short + (it.txt ? (' (' + it.txt + ')') : ''); });
       var missTxt = miss.length ? (' · ناقص: ' + miss.slice(0, 4).join(' · ') + (miss.length > 4 ? (' · و' + arNum(miss.length - 4)) : '')) : '';
@@ -1952,6 +1993,9 @@ var MAX_ROWS = 5;
     refresh(COIN);
     tick();
     setInterval(function(){ refresh(COIN); tick(); }, 60000);
+    // لوج الإشارات من الوركر: مرة عند الفتح ومرة كل دقيقة، ومن غير ما يعطّل الصفحة لو الشبكة وقعت
+    sigFetch().then(function(){ try { paintData(); } catch(e){} });
+    setInterval(function(){ sigFetch().then(function(){ try { paintData(); } catch(e){} }); }, 60000);
   }
   function render(d){
     if (!d || d.ok === false) { fail(); return; }
