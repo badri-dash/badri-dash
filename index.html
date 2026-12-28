@@ -101,6 +101,7 @@
   .cform select{max-width:46%}
   .wmsg{font-size:11.5px;color:var(--dim);flex:1 1 100%;min-height:0}
   .wmsg.err{color:var(--neg)}
+  .engnote{font-size:12px;color:#9aa4b2;line-height:1.7;margin:-2px 0 8px}
   .wlrow{cursor:pointer}
   .wlrow.on{background:rgba(255,255,255,.04);border-radius:8px}
   .alerts{margin:0 0 9px}
@@ -275,8 +276,9 @@ var MAX_ROWS = 5;
   }
 
   function grades(d){
-    if (!d.story) return '<section><h2>درجة العملة</h2><div class="na">مش متاح</div></section>';
-    return '<section><h2>درجة العملة <span class="hint">آخر اللي دخل</span></h2>'
+    if (!d.story) return '<section><h2>درجة المحرك</h2><div class="na">مش متاح</div></section>';
+    return '<section><h2>درجة المحرك <span class="hint">آخر اللي دخل · مش درجة المراقبة</span></h2>'
+      + '<div class="engnote">دي درجة المحرك، مختلفة عن درجة المراقبة اللي تحت. المقام بيجي من المحرك نفسه: \u2066\u0661\u0660\u2069 عند بعض العملات و\u2066\u0669\u2069 عند غيرها — مش خطأ في الحساب.</div>'
       + rows(d.story, function(s){
           var chip = gradeChip(s) || '<span class="chip">لسه</span>';
           return '<div class="row col"><div class="l"><b>'+esc(s.sym)+'</b><span>'+esc(s.verdict||'')+'</span></div><div class="r">'+chip+'</div></div>';
@@ -1756,7 +1758,7 @@ var MAX_ROWS = 5;
       el = document.getElementById('wllog'); if (el) el.innerHTML = logHTML();
     }
     function paintAll(){
-      slot.innerHTML = '<section><h2>المراقبة <span class="hint">مراقبة بس · ' + arNum(COINS.length) + ' من ' + arNum(WL_MAX) + '</span></h2>'
+      slot.innerHTML = '<section><h2>المراقبة <span class="hint">درجة المراقبة من \u2066\u0669\u2069 · مراقبة بس · ' + arNum(COINS.length) + ' من ' + arNum(WL_MAX) + '</span></h2>'
         + '<div class="wlbar"><button class="wbtn' + (UI.addcoin?' on':'') + '" data-act="addcoin">＋ ضيف عملة</button>'
         + '<button class="wbtn danger" data-act="delcoin">✕ امسح العملة</button></div>'
         + '<div class="wmsg" id="wmsg2"></div>'
