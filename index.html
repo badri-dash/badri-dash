@@ -124,6 +124,7 @@
   .scb.hi{color:var(--pos);border-color:rgba(49,196,106,.4);font-weight:700}
   .scb.was{color:var(--warn);border-color:rgba(224,166,58,.4);font-weight:700}
   .agechip{display:inline-block;font-size:11px;color:var(--warn);border:1px solid rgba(224,166,58,.4);background:rgba(224,166,58,.08);border-radius:99px;padding:2px 9px;margin:8px 0 0}
+  .na2{color:var(--dim)} .na2 i{font-style:normal;font-size:10px;color:var(--dimmer);margin-inline-start:3px}
   .agec{display:inline-block;font-size:10px;color:var(--warn);border:1px solid rgba(224,166,58,.35);border-radius:99px;padding:0 6px;margin-inline-start:6px;vertical-align:middle;line-height:1.7}
   .rst{display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid rgba(224,166,58,.3);background:rgba(224,166,58,.06);border-radius:8px;padding:7px 10px;margin:6px 0 8px;font-size:12px;color:var(--warn)}
   .score.p2{margin-top:10px}
@@ -832,6 +833,9 @@ var MAX_ROWS = 5;
     FRAMES.forEach(function(f){
       var e = store.frames[f.k];
       by[f.k] = (e && e.list && e.list.length) ? e.list : null;
+      // ليه صفر شمعة؟ المصدر ردّ ومفيش صفقات، ولا المصدر رفض؟ الحالتين مختلفين وبيتعرضوا مختلفين
+      by['st:' + f.k] = (e && e.status) || (by[f.k] ? 'ok' : null);
+      by['at:' + f.k] = (e && e.at) || null;
     });
     return by;
   }
@@ -871,7 +875,9 @@ var MAX_ROWS = 5;
     need.forEach(function(f){
       chain = chain.then(function(){
         return ohlcvWithRetry(f).then(function(list){
-          if (list && list.length) store.frames[f.k] = {at: Date.now(), list: list};
+          if (list && list.length) store.frames[f.k] = {at: Date.now(), list: list, status: 'ok'};
+          else if (list) store.frames[f.k] = {at: Date.now(), list: [], status: 'empty'};   // المصدر ردّ: مفيش صفقات في النافذة
+          else store.frames[f.k] = {at: Date.now(), list: [], status: 'error'};             // المصدر رفض أو مفيش رد
           return sleep(300);
         });
       });
@@ -930,10 +936,12 @@ var MAX_ROWS = 5;
   function dexCard(c, d, stale, aux){
     c = c || COIN;
     // money()/cell() live inside jellytCard, so the dex card carries its own formatter.
-    function cash(v){ var t=(v==null||v===''||isNaN(Number(v)))?null:Number(v); return t==null?'—':(Math.round(t).toLocaleString('en-US')+'$'); }
+    function na(why){ return '<span class="na2">— <i>(' + why + ')</i></span>'; }
+    function cash(v){ var t=(v==null||v===''||isNaN(Number(v)))?null:Number(v); return t==null?na('مفيش قراءة من DexScreener'):(Math.round(t).toLocaleString('en-US')+'$'); }
     var by = (aux && aux.candles) || {};
     var frame = FRAMES.filter(function(f){ return f.k === frameOf(c); })[0] || FRAMES[0];
     var candles = by[frame.k] || [];
+    var fstat = by['st:' + frame.k] || (candles.length ? 'ok' : null);
     var lastCandle = candles.length ? candles[candles.length-1] : null;
     var prevCandle = candles.length > 1 ? candles[candles.length-2] : null;
     var chg = d.chg||{};
@@ -953,21 +961,21 @@ var MAX_ROWS = 5;
       : '— (غير متاح ' + (volumesOk ? 'عند صفر حجم البيع' : 'من المصدر') + ')';
     var buyShareTxt = (buyShare != null && isFinite(buyShare)) ? ('شراء ' + Math.round(buyShare) + '%')
       : ('شراء — (غير متاح ' + (volumesOk ? 'عند صفر إجمالي الفوليوم' : 'من المصدر') + ')');
-    var buyersTxt = gtx && gtx.buyers != null ? ints(gtx.buyers) : '—';
+    var buyersTxt = gtx && gtx.buyers != null ? ints(gtx.buyers) : na('Gecko مارجعش عدد المشترين للفريم ده');
     var holdersNow = (aux && aux.jup && aux.jup.holders != null) ? Number(aux.jup.holders) : null;
     var winMin = frame.k === '5m' ? 5 : (frame.k === '15m' ? 15 : 60);
     var rate = null, rateBasis = '';
     if (jst && holdersNow != null && jst.holderChange != null) { rate = holdersNow * (Number(jst.holderChange)/100) / (winMin/60); rateBasis = '(متداول)'; }
     else if (meas && meas.holdersAbs != null) { rate = meas.holdersAbs / (meas.min/60); rateBasis = '(مقيس، '+meas.min+' دقيقة)'; }
-    var rateTxt = rate != null ? ((rate>0?'+':'') + Math.round(rate) + ' حامل/ساعة') : '—';
+    var rateTxt = rate != null ? ((rate>0?'+':'') + Math.round(rate) + ' حامل/ساعة') : na('محتاج قراءتين بينهم ٥ دقايق على الأقل');
     function compact(v){ var n=Number(v); if(!isFinite(n)) return '—'; if(Math.abs(n)>=1e9) return n.toExponential(2).replace('e+','e'); return Math.round(n).toLocaleString('en-US'); }
     var kObj = (aux && aux.k && aux.k.ok) ? aux.k : null;
-    var kTxt = kObj ? compact(kObj.k) : '—';
+    var kTxt = kObj ? compact(kObj.k) : na('النداء مارجعش' + (aux && aux.k && aux.k.error ? ' ('+aux.k.error+')' : ''));
     var kNote = kObj ? (compact(kObj.base_ui)+' '+c.sym+' × '+compact(kObj.quote_ui)+' SOL · وحدات طبيعية مش دولار')
                      : ('غير متاح' + (aux && aux.k && aux.k.error ? ' ('+aux.k.error+')' : ''));
     var kolObj = (aux && aux.kol && aux.kol.ok) ? aux.kol : null;
-    var kolIn = kolObj ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : '—';
-    var kolOut = kolObj ? (ints(kolObj.sells.wallets) + ' مؤثر · ' + cash(kolObj.sells.usd)) : '—';
+    var kolIn = kolObj ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : na('فيد OKX مارجعش' + (aux && aux.kol && aux.kol.error ? ' ('+aux.kol.error+')' : ''));
+    var kolOut = kolObj ? (ints(kolObj.sells.wallets) + ' مؤثر · ' + cash(kolObj.sells.usd)) : na('فيد OKX مارجعش' + (aux && aux.kol && aux.kol.error ? ' ('+aux.kol.error+')' : ''));
     var kw = (kolObj && kolObj.window) ? kolObj.window : null;
     function ar(v){ return String(v).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
     // keep the period short enough to stay on one line at 390px; the note under the card carries the full window
@@ -987,16 +995,16 @@ var MAX_ROWS = 5;
     var rows = ''
       + '<div class="wi"><span class="k">تغيّر السعر '+fl+' (مقفولة)</span><span class="v">'+pct2(priceChg)+'</span></div>'
       + '<div class="wi"><span class="k">السيولة والعمق (مقياس مزوّد واحد)</span><span class="v">'+cash(d.liq)+'</span></div>'
-      + '<div class="wi"><span class="k">تغيّر السيولة '+fl+' '+basis+'</span><span class="v">'+pct2(liqChg)+'</span></div>'
-      + '<div class="wi"><span class="k">الحاملين</span><span class="v">'+(aux&&aux.jup&&aux.jup.holders!=null?ints(aux.jup.holders):'—')+'</span></div>'
-      + '<div class="wi"><span class="k">تغيّر الحاملين '+fl+' '+basis+'</span><span class="v">'+pct2(holdChg)+holdAbs+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر السيولة '+fl+' '+basis+'</span><span class="v">'+(liqChg==null?na('محتاج قراءتين بينهم ٥ دقايق'):pct2(liqChg))+'</span></div>'
+      + '<div class="wi"><span class="k">الحاملين</span><span class="v">'+(aux&&aux.jup&&aux.jup.holders!=null?ints(aux.jup.holders):na('Jupiter مارجعش عدد الحاملين'))+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر الحاملين '+fl+' '+basis+'</span><span class="v">'+(holdChg==null?na('محتاج قراءتين بينهم ٥ دقايق'):(pct2(holdChg)+holdAbs))+'</span></div>'
       + '<div class="wi"><span class="k">سرعة نمو الحاملين '+fl+' '+rateBasis+'</span><span class="v">'+rateTxt+'</span></div>'
       + '<div class="wi"><span class="k">نسبة فوليوم الشراء/البيع '+fl+'</span><span class="v">'+vrTxt+' · '+buyShareTxt+'</span></div>'
       + '<div class="wi"><span class="k">مشترين فريدين '+fl+'</span><span class="v">'+buyersTxt+'</span></div>'
       + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
-      + '<div class="wi"><span class="k">صفقات '+fl+'</span><span class="v">'+(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):'غير متاح'))+'</span></div>'
-      + '<div class="wi"><span class="k">صفقات آخر ٥ دقايق</span><span class="v">'+(function(){ var n = txNow(d); if (n == null) return 'غير متاح'; var pr = txNote(c, n); var ar2 = (pr != null && n > pr) ? '▲' : ((pr != null && n < pr) ? '▼' : ''); return ints(n) + ' · ' + ints(Math.round(n/5)) + '/دقيقة' + (ar2 ? (' ' + ar2) : '') + (pr != null ? (' من ' + ints(pr)) : ''); })()+'</span></div>'
-      + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):'—')+'</span></div>'
+      + '<div class="wi"><span class="k">صفقات '+fl+(txVal?' (DexScreener)':(gtx?' (GeckoTerminal)':''))+'</span><span class="v">'+(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):na('مفيش نافذة '+fl+' من DexScreener ولا Gecko'+(dsKey?'':' (DexScreener مالوش نافذة ١٥د)'))))+'</span></div>'
+      + '<div class="wi"><span class="k">صفقات آخر ٥ دقايق (DexScreener)</span><span class="v">'+(function(){ var n = txNow(d); if (n == null) return na('DexScreener مارجعش عدّاد الصفقات'); var pr = txNote(c, n); var ar2 = (pr != null && n > pr) ? '▲' : ((pr != null && n < pr) ? '▼' : ''); return ints(n) + ' · ' + ints(Math.round(n/5)) + '/دقيقة' + (ar2 ? (' ' + ar2) : '') + (pr != null ? (' من ' + ints(pr)) : ''); })()+'</span></div>'
+      + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):na(fstat==='error'?'المصدر رفض الطلب':'مفيش شمعة مقفولة في النافذة دي'))+'</span></div>'
       + '<div class="wi"><span class="k">الـ k ('+esc(c.sym)+'·SOL)</span><span class="v">'+kTxt+'</span></div>'
       + '<div class="wi"><span class="k">مؤثرين دخلوا · '+kolPeriod+'</span><span class="v">'+kolIn+'</span></div>'
       + '<div class="wi"><span class="k">مؤثرين خرجوا · '+kolPeriod+'</span><span class="v">'+kolOut+'</span></div>'
@@ -1017,15 +1025,22 @@ var MAX_ROWS = 5;
     var ev = '<span class="ev warn">غير متاح على المسار ده: فرق السعر عن VWAP الشراء/البيع · الصفقات الكبيرة</span>';
     return '<div class="wcard">'
       + '<div class="wh"><b>'+coinLink(c.name && c.name !== c.sym ? (c.sym + ' (' + c.name + ')') : c.sym, {mint:c.mint})+'</b>'+chip+'</div>'
-      + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):'—')+'</div>'
+      + '<div class="wp">'+(d.price!=null?('$'+Number(d.price).toFixed(8)):na('DexScreener مارجعش السعر'))+'</div>'
       + '<div class="wgrid">'+rows+'</div>'
       + '<div class="wev">'+ev+'</div>'
       + '<div class="ftabs">' + FRAMES.map(function(f){
           var ok = by[f.k] && by[f.k].length > 1;
-          return '<button class="ftab'+(f.k===frame.k?' on':'')+(ok?'':' na')+'" data-frame="'+f.k+'">'+f.label+'</button>';
+          var why = ok ? '' : (by['st:'+f.k]==='error' ? 'المصدر رفض' : (by['st:'+f.k]==='empty' ? 'مفيش صفقات في النافذة' : 'لسه مفيش قراءة'));
+          return '<button class="ftab'+(f.k===frame.k?' on':'')+(ok?'':' na')+'" title="'+esc(why)+'" data-frame="'+f.k+'">'+f.label+'</button>';
         }).join('') + '</div>'
       + spark
-      + '<div class="wl"><span>'+(candles.length>1?('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal'+(CANDLE_SRC==='cache'?' · كاش ٥ د':'')+')'):('شمعة '+frame.label+' مقفولة: غير متاح دلوقتي'))+'</span></div>'
+      + '<div class="wl"><span>'+(candles.length>1
+            ? ('آخر '+Math.min(12,candles.length)+' شمعة '+frame.label+' مقفولة (GeckoTerminal'+(CANDLE_SRC==='cache'?' · كاش ٥ د':'')+')')
+            : (fstat==='error'
+                ? ('مفيش شموع '+frame.label+': GeckoTerminal رفض الطلب — بنجرب تاني كل دقيقة')
+                : (fstat==='empty'
+                    ? ('مفيش صفقات في آخر '+frame.label+' — الشمعة دي لسه مفتوحة أو مفيش تداول')
+                    : ('شموع '+frame.label+': لسه بيجيب من GeckoTerminal'))))+'</span></div>'
       + '<div class="wl"><span>k: '+kNote+'</span>'
       +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · غطّى '+(kw&&kw.covered_minutes!=null?(ar(kw.covered_minutes)+' دقيقة من آخر ساعة'):'— (غير متاح من فيد OKX)')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'— (غير متاح من فيد OKX)')):'')+'</span></div>'
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
@@ -1033,7 +1048,8 @@ var MAX_ROWS = 5;
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
       +   '<span dir="rtl">شموع مقفولة: '+FRAMES.map(function(f){
             var lab = f.k === '5m' ? '٥ دقايق' : (f.k === '15m' ? '١٥ دقيقة' : 'ساعة');
-            return '<span dir="rtl" style="unicode-bidi:isolate;white-space:nowrap">'+lab+' '+(by[f.k]?by[f.k].length:0)+'</span>';
+            var stt = by['st:'+f.k];
+            return '<span dir="rtl" style="unicode-bidi:isolate;white-space:nowrap">'+lab+' '+(by[f.k]?by[f.k].length:0)+(by[f.k]?'':(stt==='error'?' (رفض)':(stt==='empty'?' (مفيش صفقات)':' (لسه)')))+'</span>';
           }).join(' · ')+'</span>'
       +   '<span dir="rtl">نوافذ متحركة من المزوّد · '+esc(c.sym)+'/SOL على '+esc(c.dex)+'</span></div>'
       + '</div>';
