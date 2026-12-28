@@ -993,7 +993,7 @@ var MAX_ROWS = 5;
     var holdAbs = (meas && meas.holdersAbs!=null) ? (' ('+(meas.holdersAbs>0?'+':'')+ints(meas.holdersAbs)+')') : '';
     var chip = stale ? '<span class="chip warn">بيانات قديمة</span>' : '<span class="chip">قراءة مباشرة</span>';
     var rows = ''
-      + '<div class="wi"><span class="k">تغيّر السعر '+fl+' (مقفولة)</span><span class="v">'+pct2(priceChg)+'</span></div>'
+      + '<div class="wi"><span class="k">تغيّر السعر '+fl+' (مقفولة)</span><span class="v">'+(priceChg==null?na('محتاج شمعتين مقفولتين على الأقل'):pct2(priceChg))+'</span></div>'
       + '<div class="wi"><span class="k">السيولة والعمق (مقياس مزوّد واحد)</span><span class="v">'+cash(d.liq)+'</span></div>'
       + '<div class="wi"><span class="k">تغيّر السيولة '+fl+' '+basis+'</span><span class="v">'+(liqChg==null?na('محتاج قراءتين بينهم ٥ دقايق'):pct2(liqChg))+'</span></div>'
       + '<div class="wi"><span class="k">الحاملين</span><span class="v">'+(aux&&aux.jup&&aux.jup.holders!=null?ints(aux.jup.holders):na('Jupiter مارجعش عدد الحاملين'))+'</span></div>'
@@ -1001,7 +1001,7 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">سرعة نمو الحاملين '+fl+' '+rateBasis+'</span><span class="v">'+rateTxt+'</span></div>'
       + '<div class="wi"><span class="k">نسبة فوليوم الشراء/البيع '+fl+'</span><span class="v">'+vrTxt+' · '+buyShareTxt+'</span></div>'
       + '<div class="wi"><span class="k">مشترين فريدين '+fl+'</span><span class="v">'+buyersTxt+'</span></div>'
-      + '<div class="wi"><span class="k">فوليوم '+fl+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):'غير متاح')+'</span></div>'
+      + '<div class="wi"><span class="k">فوليوم '+fl+(dsKey?' (DexScreener)':'')+'</span><span class="v">'+(dsKey?(cash(volVal)||'—'):na('DexScreener مالوش نافذة ١٥ دقيقة — الفوليوم ١٥د مش متاح من المصدر'))+'</span></div>'
       + '<div class="wi"><span class="k">صفقات '+fl+(txVal?' (DexScreener)':(gtx?' (GeckoTerminal)':''))+'</span><span class="v">'+(txVal?(ints(txVal.buys)+' شراء · '+ints(txVal.sells)+' بيع'):(gtx?(ints(gtx.buys)+' شراء · '+ints(gtx.sells)+' بيع'):na('مفيش نافذة '+fl+' من DexScreener ولا Gecko'+(dsKey?'':' (DexScreener مالوش نافذة ١٥د)'))))+'</span></div>'
       + '<div class="wi"><span class="k">صفقات آخر ٥ دقايق (DexScreener)</span><span class="v">'+(function(){ var n = txNow(d); if (n == null) return na('DexScreener مارجعش عدّاد الصفقات'); var pr = txNote(c, n); var ar2 = (pr != null && n > pr) ? '▲' : ((pr != null && n < pr) ? '▼' : ''); return ints(n) + ' · ' + ints(Math.round(n/5)) + '/دقيقة' + (ar2 ? (' ' + ar2) : '') + (pr != null ? (' من ' + ints(pr)) : ''); })()+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):na(fstat==='error'?'المصدر رفض الطلب':'مفيش شمعة مقفولة في النافذة دي'))+'</span></div>'
@@ -1043,9 +1043,9 @@ var MAX_ROWS = 5;
                     : ('شموع '+frame.label+': لسه بيجيب من GeckoTerminal'))))+'</span></div>'
       + '<div class="wl"><span>k: '+kNote+'</span>'
       +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · غطّى '+(kw&&kw.covered_minutes!=null?(ar(kw.covered_minutes)+' دقيقة من آخر ساعة'):'— (غير متاح من فيد OKX)')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'— (غير متاح من فيد OKX)')):'')+'</span></div>'
-      + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+pct2(chg.h24)+'</span>'
+      + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+(chg.h24==null?na('DexScreener مارجعش تغيّر ٢٤س'):pct2(chg.h24))+'</span>'
       +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش (القراءات محفوظة في المتصفح، الريفريش مش بيصفّرها)</span>':'')+'</div>'
-      + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'—')+(stale?' — مش محدّثة':'')+'</span>'
+      + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'مفيش وقت مسجل')+(stale?' — مش محدّثة':'')+'</span>'
       +   '<span dir="rtl">شموع مقفولة: '+FRAMES.map(function(f){
             var lab = f.k === '5m' ? '٥ دقايق' : (f.k === '15m' ? '١٥ دقيقة' : 'ساعة');
             var stt = by['st:'+f.k];
