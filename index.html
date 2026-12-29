@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b0d10">
 <title>بدري — الكتاب</title>
 <style>
@@ -386,6 +387,8 @@ var MAX_ROWS = 5;
   }
 
   var WATCH_URL = 'https://raw.githubusercontent.com/badri-dash/badri-dash/main/watch.json';
+  // Single VPS API origin for persistent watchlist requests.
+  var SERVER_BASE_URL = 'https://135-126-221-138.nip.io:8444';
   function num(v, kind){
     if (v==null || v==='' || isNaN(Number(v))) return null;
     var n = Number(v);
@@ -736,6 +739,150 @@ var MAX_ROWS = 5;
   ];
   function isSeedMint(m){ for (var i=0;i<SEED.length;i++){ if (SEED[i].mint === m) return true; } return false; }
   var WL_KEY = 'jellyt.watchlist.v1';
+  var HAS_LOCAL_WATCHLIST = false;
+  var WATCH_KEY = '';
+  var WATCH_BOOT = '';
+  var WATCH_RECOVER = '';
+  var WATCH_READY = false;
+  var WATCH_INIT_PROMISE = null;
+  var WATCH_BARS = {};
+  var WATCH_API_OFFLINE = false;
+  var WATCH_LIST_WARNING = false;
+  var WATCH_SAVE_CHAIN = Promise.resolve();
+  var WATCH_SAVE_SEQ = 0;
+  function readWatchHash(){
+    var h = String(location.hash || '').replace(/^#/, '');
+    var m = /^watch=([0-9a-f]{64})$/i.exec(h);
+    return m ? m[1].toLowerCase() : '';
+  }
+  function readBootstrapQuery(){
+    try { return (new URL(location.href)).searchParams.get('bootstrap') || ''; } catch(e){ return ''; }
+  }
+  function readRecoveryQuery(){
+    try { return (new URL(location.href)).searchParams.get('recover') || ''; } catch(e){ return ''; }
+  }
+  WATCH_KEY = readWatchHash();
+  WATCH_BOOT = readBootstrapQuery();
+  WATCH_RECOVER = readRecoveryQuery();
+  function watchCall(path, method, body, key){
+    var base = String(SERVER_BASE_URL || '');
+    while (base.charAt(base.length - 1) === '/') base = base.slice(0, -1);
+    if (!base) { var missing = new Error('server base URL not configured'); missing.offline = true; return Promise.reject(missing); }
+    var headers = {'Content-Type':'application/json'};
+    if (key) headers['X-Watch-Key'] = key;
+    return Promise.resolve().then(function(){
+      return fetch(base + path, {
+        method:method || 'GET', headers:headers, cache:'no-store',
+        body:body ? JSON.stringify(body) : undefined
+      });
+    }).then(function(r){
+      return r.json().catch(function(){
+        var bad = new Error('invalid server response'); bad.status = r.status; bad.offline = true; throw bad;
+      }).then(function(j){
+        if (!r.ok) { var e = new Error((j && j.error) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+        if (path === '/watch/state' && (!j || !Array.isArray(j.list))) throw new Error('invalid watch state response');
+        if (path === '/watch/list' && (!j || j.ok !== true || !Array.isArray(j.list))) throw new Error('invalid watch list response');
+        if ((path === '/watch/bootstrap' || path === '/watch/recover') && (!j || !/^[0-9a-f]{64}$/i.test(String(j.key || '')))) throw new Error('invalid watch key response');
+        return j;
+      });
+    }).catch(function(e){
+      if (e && e.status != null) e.offline = e.offline || e.status === 404 || e.status === 429 || e.status >= 500;
+      else if (e && !e.offline) e.offline = true;
+      throw e;
+    });
+  }
+  function watchApiUnavailable(error){ return !!(error && error.offline); }
+  function clearBootstrapUrl(key){
+    var u;
+    try { u = new URL(location.href); u.searchParams.delete('bootstrap'); u.searchParams.delete('recover'); u.hash = key ? ('watch=' + key) : ''; history.replaceState(null, '', u.pathname + u.search + u.hash); }
+    catch(e) { if (key) location.hash = 'watch=' + key; }
+  }
+  function watchMintsToCoins(mints){
+    var known = {};
+    (COINS || []).concat(SEED).forEach(function(c){ if (c && c.mint) known[c.mint] = c; });
+    return Promise.all((Array.isArray(mints) ? mints : []).slice(0, WL_MAX).map(function(raw){
+      var mint = String(raw || '').trim();
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) return Promise.resolve(null);
+      if (known[mint]) return Promise.resolve({sym:known[mint].sym,name:known[mint].name,dex:known[mint].dex,src:known[mint].src,mint:mint,pair:known[mint].pair});
+      return resolveCoin(mint).then(function(c){ if (!c || !c.mint || !c.pair) return null; c.src = 'user'; return c; }).catch(function(){ return null; });
+    })).then(function(items){
+      var seen = {}, out = [];
+      items.forEach(function(c){ if (!c || !c.mint || !c.pair || seen[c.mint]) return; seen[c.mint] = true; out.push(c); });
+      return out;
+    });
+  }
+  function applyWatchState(state){
+    var previous = COIN && COIN.mint;
+    var mints = Array.isArray(state.list) ? state.list : [];
+    return watchMintsToCoins(mints).then(function(remote){
+      if (!remote.length) {
+        var unavailable = new Error(mints.length ? 'saved coin details unavailable' : 'saved list empty');
+        if (mints.length) unavailable.offline = true;
+        throw unavailable;
+      }
+      WATCH_LIST_WARNING = remote.length < mints.length;
+      COINS = remote;
+      if (!WATCH_LIST_WARNING) { try { localStorage.setItem(WL_KEY, JSON.stringify(COINS)); } catch(e){} }
+      WATCH_BARS = {};
+      var bars = state.bars && typeof state.bars === 'object' ? state.bars : {};
+      Object.keys(bars).forEach(function(mint){
+        if (!Array.isArray(bars[mint])) return;
+        WATCH_BARS[mint] = bars[mint].map(function(b){
+          return {t:Number(b && b.t),o:Number(b && b.o),h:Number(b && b.h),l:Number(b && b.l),c:Number(b && b.c),v:(!b || b.v == null ? null : Number(b.v))};
+        }).filter(function(b){ return isFinite(b.t) && isFinite(b.o) && isFinite(b.h) && isFinite(b.l) && isFinite(b.c); });
+      });
+      COIN = COINS.filter(function(c){ return c.mint === previous; })[0] || COINS[0];
+      DEX_PAIR = COIN.pair; DEX_MINT = COIN.mint;
+      try { localStorage.setItem(COIN_KEY, COIN.mint); } catch(e){}
+      WATCH_API_OFFLINE = false;
+      WATCH_READY = true;
+      return true;
+    });
+  }
+  function readWatchState(key){
+    return watchCall('/watch/state','GET',null,key).then(function(state){
+      if (!state.list.length && HAS_LOCAL_WATCHLIST) {
+        return watchCall('/watch/list','POST',{list:COINS.map(function(c){ return c.mint; })},key).then(function(){ return watchCall('/watch/state','GET',null,key); });
+      }
+      return state;
+    }).then(applyWatchState);
+  }
+  function watchInit(){
+    if (WATCH_INIT_PROMISE) return WATCH_INIT_PROMISE;
+    WATCH_INIT_PROMISE = (function(){
+      var key = WATCH_KEY;
+      if (!key && WATCH_RECOVER) {
+        var recovery = WATCH_RECOVER;
+        return watchCall('/watch/recover','POST',{code:recovery},'').then(function(result){
+          WATCH_KEY = result.key; WATCH_RECOVER = ''; clearBootstrapUrl(WATCH_KEY);
+          return readWatchState(WATCH_KEY);
+        });
+      }
+      if (!key && WATCH_BOOT) {
+        var code = WATCH_BOOT;
+        return watchCall('/watch/bootstrap','POST',{code:code},'').then(function(result){
+          WATCH_KEY = result.key; WATCH_BOOT = ''; clearBootstrapUrl(WATCH_KEY);
+          return watchCall('/watch/list','POST',{list:COINS.map(function(c){ return c.mint; })},WATCH_KEY)
+            .then(function(){ return readWatchState(WATCH_KEY); })
+            .catch(function(err){ return readWatchState(WATCH_KEY).catch(function(){ throw err; }); });
+        });
+      }
+      if (!key) return Promise.reject(new Error('saved link required'));
+      return readWatchState(key);
+    })();
+    return WATCH_INIT_PROMISE;
+  }
+  function watchAccessMessage(error){
+    var main = 'القائمة المحفوظة بتظهر من اللينك اللي عليه المفتاح. لو اللينك ضاع، اسألني أطلع لك لينك بديل. قائمتك ما اتمسحتش.';
+    if (watchApiUnavailable(error)) main = 'التاريخ والقائمة المحفوظة مش متاحين دلوقتي. هكمل أعرض البيانات الحية المتاحة، والقائمة ما اتمسحتش.';
+    else if (error && error.message === 'saved list empty') main = 'اللينك سليم، بس مفيش قايمة محفوظة عليه لسه. افتحه على الجهاز اللي عليه قايمتك الأصلية أو اسألني أساعدك. قائمتك المحلية ما اتمسحتش.';
+    else if (error && error.message !== 'saved link required') main = 'لينك الحفظ أو كود التفعيل مش صالح أو انتهت صلاحيته. اسألني أطلع لك لينك بديل. قائمتك ما اتمسحتش.';
+    return '<section><h2>المراقبة</h2><div class="na">' + esc(main) + '</div></section>';
+  }
+  function watchSetSyncStatus(text, err){
+    var el = document.getElementById('wmsg2');
+    if (el) { el.className = 'wmsg' + (err ? ' err' : ''); el.textContent = text || ''; }
+  }
   function wlClean(a){
     var out = [], seen = {};
     (Array.isArray(a) ? a : []).forEach(function(c){
@@ -752,10 +899,28 @@ var MAX_ROWS = 5;
     var a = null;
     try { a = JSON.parse(localStorage.getItem(WL_KEY) || 'null'); } catch(e){}
     if (!Array.isArray(a)) return SEED.slice();
+    HAS_LOCAL_WATCHLIST = true;
     var clean = wlClean(a);
     return clean.length ? clean : SEED.slice();
   }
-  function wlSave(){ try { localStorage.setItem(WL_KEY, JSON.stringify(COINS)); } catch(e){} }
+  function wlSave(){
+    try { localStorage.setItem(WL_KEY, JSON.stringify(COINS)); } catch(e){}
+    if (!WATCH_READY || !WATCH_KEY || WATCH_LIST_WARNING) {
+      if (WATCH_API_OFFLINE) watchSetSyncStatus('القائمة بتتحدث على الجهاز بس دلوقتي، والتاريخ المحفوظ مش متاح.', true);
+      else if (WATCH_LIST_WARNING) watchSetSyncStatus('مش هاحفظ تغيير القائمة على السيرفر لحد ما تتعرف كل العملات، عشان ما تضيعش عملة محفوظة.', true);
+      return Promise.resolve(null);
+    }
+    var snapshot = COINS.map(function(c){ return {sym:c.sym,name:c.name,dex:c.dex,mint:c.mint,pair:c.pair,src:c.src}; });
+    var seq = ++WATCH_SAVE_SEQ;
+    WATCH_SAVE_CHAIN = WATCH_SAVE_CHAIN.catch(function(){}).then(function(){ return watchCall('/watch/list','POST',{list:snapshot.map(function(c){ return c.mint; })},WATCH_KEY); });
+    return WATCH_SAVE_CHAIN.then(function(){
+      if (seq === WATCH_SAVE_SEQ) { WATCH_API_OFFLINE = false; watchSetSyncStatus('القائمة اتحفظت على السيرفر.', false); }
+      return true;
+    }).catch(function(){
+      if (seq === WATCH_SAVE_SEQ) watchSetSyncStatus('القائمة ظاهرة هنا، بس ما اتحفظتش على السيرفر. راجع الاتصال وجرب تاني.', true);
+      return false;
+    });
+  }
   var COINS = wlLoad();
   var COIN_KEY = 'jellyt.coin.v1';
   var COIN = (function(){
@@ -841,11 +1006,24 @@ var MAX_ROWS = 5;
     });
     return by;
   }
+  function mergeBarLists(oldList, newList){
+    var byTime = {}, nowSec = Date.now()/1000;
+    (oldList || []).concat(newList || []).forEach(function(x){
+      if (!x || !isFinite(Number(x.t))) return;
+      byTime[Number(x.t)] = {t:Number(x.t),o:Number(x.o),h:Number(x.h),l:Number(x.l),c:Number(x.c),v:(x.v==null?null:Number(x.v))};
+    });
+    return Object.keys(byTime).map(function(k){ return byTime[k]; }).filter(function(x){ return x.t >= nowSec - 7*24*3600; }).sort(function(a,b){ return a.t-b.t; });
+  }
   function fetchCandles(c){
     c = c || COIN;
     var now = Date.now();
     var store = lsGet(candleKey(c));
     if (!store || !store.frames) store = {frames:{}};
+    var serverBars = WATCH_BARS[c.mint] || [];
+    if (serverBars.length) {
+      var prior = store.frames['5m'] || {};
+      store.frames['5m'] = {at:Math.min(Number(prior.at)||0, now-300001), list:mergeBarLists(prior.list,serverBars), status:'ok'};
+    }
     // a frame is fresh on its own clock, so one failed frame can never pin another one to «—»
     var need = FRAMES.filter(function(f){
       var e = store.frames[f.k];
@@ -877,8 +1055,19 @@ var MAX_ROWS = 5;
     need.forEach(function(f){
       chain = chain.then(function(){
         return ohlcvWithRetry(f).then(function(list){
+          if (list && f.k === '5m' && serverBars.length) list = mergeBarLists(store.frames['5m'] && store.frames['5m'].list, list);
           if (list && list.length) store.frames[f.k] = {at: Date.now(), list: list, status: 'ok'};
+          else if (list && f.k === '5m' && serverBars.length) {
+            var keep = store.frames['5m'] && store.frames['5m'].list || serverBars;
+            store.frames['5m'] = {at: Date.now(), list: keep, status: 'ok'};
+            CANDLE_SRC = 'cache';
+          }
           else if (list) store.frames[f.k] = {at: Date.now(), list: [], status: 'empty'};   // المصدر ردّ: مفيش صفقات في النافذة
+          else if (f.k === '5m' && serverBars.length) {
+            var saved = store.frames['5m'] && store.frames['5m'].list || serverBars;
+            store.frames['5m'] = {at: Date.now(), list: saved, status: 'error'};
+            CANDLE_SRC = 'cache';
+          }
           else store.frames[f.k] = {at: Date.now(), list: [], status: 'error'};             // المصدر رفض أو مفيش رد
           return sleep(300);
         });
@@ -915,9 +1104,36 @@ var MAX_ROWS = 5;
   var WORKER = 'https://jellyt-capture.sehttyar.workers.dev';
   function fetchWorker(path){
     return fetch(WORKER + path, {cache:'no-store'})
-      .then(function(r){ return r.json().then(function(j){ return j; }, function(){ return {ok:false, error:'bad json'}; }); })
+      .then(function(r){
+        return r.json().then(function(j){
+          if (!j || typeof j !== 'object' || Array.isArray(j)) return {ok:false, error:'bad json', httpStatus:r.status};
+          if (!r.ok) return {ok:false, error:'http error', httpStatus:r.status};
+          return j;
+        }, function(){ return {ok:false, error:'bad json', httpStatus:r.status}; });
+      })
       .catch(function(){ return {ok:false, error:'unreachable'}; });
   }
+  function workerErrorText(result){
+    if (!result) return 'مفيش استجابة من الوركر';
+    if (result.error === 'unreachable') return 'الاتصال بالوركر فشل (unreachable)';
+    if (result.error === 'bad json') return 'الوركر ردّ ببيانات غير صالحة';
+    if (result.httpStatus && result.error === 'http error') return 'الوركر ردّ بـ HTTP ' + result.httpStatus;
+    return 'الوركر رجع خطأ';
+  }
+  function kolActivityState(kol){
+    if (!kol || !kol.ok) return null;
+    if (kol.stored && kol.stored.error) return 'incomplete';
+    if (Array.isArray(kol.trades) && kol.trades.length) return 'active';
+    if (Array.isArray(kol.wallets) && kol.wallets.length) return 'active';
+    var b = kol.buys || {}, s = kol.sells || {};
+    if (Number(b.n)>0 || Number(b.wallets)>0 || Number(b.usd)>0 ||
+        Number(s.n)>0 || Number(s.wallets)>0 || Number(s.usd)>0) return 'active';
+    var buySummary = kol.buys && (kol.buys.n!=null || kol.buys.wallets!=null || kol.buys.usd!=null);
+    var sellSummary = kol.sells && (kol.sells.n!=null || kol.sells.wallets!=null || kol.sells.usd!=null);
+    if ((Array.isArray(kol.trades) && Array.isArray(kol.wallets)) || (buySummary && sellSummary)) return 'empty';
+    return 'incomplete';
+  }
+  function kolEmptyText(){ return 'مفيش نشاط KOL في النافذة المطلوبة'; }
   function fetchAux(c){
     c = c || COIN;
     var j = fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + c.mint, {cache:'no-store'})
@@ -972,19 +1188,31 @@ var MAX_ROWS = 5;
     var rateTxt = rate != null ? ((rate>0?'+':'') + Math.round(rate) + ' حامل/ساعة') : na('محتاج قراءتين بينهم ٥ دقايق على الأقل');
     function compact(v){ var n=Number(v); if(!isFinite(n)) return '—'; if(Math.abs(n)>=1e9) return n.toExponential(2).replace('e+','e'); return Math.round(n).toLocaleString('en-US'); }
     var kObj = (aux && aux.k && aux.k.ok) ? aux.k : null;
-    var kTxt = kObj ? compact(kObj.k) : na('النداء مارجعش' + (aux && aux.k && aux.k.error ? ' ('+aux.k.error+')' : ''));
+    var kTxt = kObj ? compact(kObj.k) : na(workerErrorText(aux && aux.k));
     var kNote = kObj ? (compact(kObj.base_ui)+' '+c.sym+' × '+compact(kObj.quote_ui)+' SOL · وحدات طبيعية مش دولار')
-                     : ('غير متاح' + (aux && aux.k && aux.k.error ? ' ('+aux.k.error+')' : ''));
+                     : ('غير متاح ('+workerErrorText(aux && aux.k)+')');
     var kolObj = (aux && aux.kol && aux.kol.ok) ? aux.kol : null;
-    var kolIn = kolObj ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : na('فيد OKX مارجعش' + (aux && aux.kol && aux.kol.error ? ' ('+aux.kol.error+')' : ''));
-    var kolOut = kolObj ? (ints(kolObj.sells.wallets) + ' مؤثر · ' + cash(kolObj.sells.usd)) : na('فيد OKX مارجعش' + (aux && aux.kol && aux.kol.error ? ' ('+aux.kol.error+')' : ''));
+    var kolState = kolActivityState(kolObj);
+    var kolEmpty = kolState === 'empty';
+    var kolIn = kolObj ? (kolObj.buys ? (ints(kolObj.buys.wallets) + ' مؤثر · ' + cash(kolObj.buys.usd)) : na('بيانات الشراء غير مكتملة')) : na('فيد OKX مارجعش ('+workerErrorText(aux && aux.kol)+')');
+    var kolOut = kolObj ? (kolObj.sells ? (ints(kolObj.sells.wallets) + ' مؤثر · ' + cash(kolObj.sells.usd)) : na('بيانات البيع غير مكتملة')) : na('فيد OKX مارجعش ('+workerErrorText(aux && aux.kol)+')');
     var kw = (kolObj && kolObj.window) ? kolObj.window : null;
     function ar(v){ return String(v).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
-    // keep the period short enough to stay on one line at 390px; the note under the card carries the full window
-    // always the measured coverage, never the window we asked for
-    var kolPeriod = (kw && kw.covered_minutes != null)
-                      ? ((kw.covered_minutes >= 55) ? 'آخر ساعة' : ('غطّى ' + ar(kw.covered_minutes) + 'د'))
-                      : 'فيد عام';
+    var kolPeriod = kolEmpty ? 'النافذة المطلوبة'
+      : ((kw && kw.covered_minutes != null)
+          ? ((kw.covered_minutes >= 55) ? 'آخر ساعة' : ('غطّى ' + ar(kw.covered_minutes) + 'د'))
+          : 'فيد عام');
+    var kolRows = kolEmpty
+      ? '<div class="wi"><span class="k">KOL · '+kolPeriod+'</span><span class="v">'+esc(kolEmptyText())+'</span></div>'
+      : '<div class="wi"><span class="k">مؤثرين دخلوا · '+kolPeriod+'</span><span class="v">'+kolIn+'</span></div>'
+        + '<div class="wi"><span class="k">مؤثرين خرجوا · '+kolPeriod+'</span><span class="v">'+kolOut+'</span></div>';
+    var kolStatusNote = !kolObj ? workerErrorText(aux && aux.kol)
+      : (kolEmpty ? kolEmptyText()
+        : (kolState === 'active'
+          ? ((kw && kw.covered_minutes != null ? ('غطّى ' + ar(kw.covered_minutes) + ' دقيقة من آخر ساعة') : 'مدة التغطية غير متاحة')
+             + (kw && kw.truncated ? ' (مقطوع عند ١٠٠ صفقة)' : '')
+             + ' · ' + (kolObj.last_at ? ('آخر نشاط ' + (cairoTime(kolObj.last_at) || 'وقت غير متاح')) : 'وقت آخر نشاط غير متاح'))
+          : 'استجابة KOL غير مكتملة'));
     var priceChg = (lastCandle && prevCandle && Number(prevCandle.c) > 0) ? ((Number(lastCandle.c)-Number(prevCandle.c))/Number(prevCandle.c)*100) : null;
     var liqChg = jst ? jst.liquidityChange : (meas ? meas.liq : null);
     var holdChg = jst ? jst.holderChange : (meas ? meas.holders : null);
@@ -1008,8 +1236,7 @@ var MAX_ROWS = 5;
       + '<div class="wi"><span class="k">صفقات آخر ٥ دقايق (DexScreener)</span><span class="v">'+(function(){ var n = txNow(d); if (n == null) return na('DexScreener مارجعش عدّاد الصفقات'); var pr = txNote(c, n); var ar2 = (pr != null && n > pr) ? '▲' : ((pr != null && n < pr) ? '▼' : ''); var iso = function(v){ return '\u2066' + v + '\u2069'; }; return iso(ints(n)) + ' صفقة · ' + iso(ints(Math.round(n/5))) + '/دقيقة' + (ar2 ? (' ' + ar2) : '') + (pr != null ? (' عن ' + iso(ints(pr)) + ' قبل ٥ دقايق') : ''); })()+'</span></div>'
       + '<div class="wi"><span class="k">آخر شمعة '+fl+' مقفولة</span><span class="v">'+(lastCandle?('$'+Number(lastCandle.c).toFixed(8)):na(fstat==='error'?'المصدر رفض الطلب':'مفيش شمعة مقفولة في النافذة دي'))+'</span></div>'
       + '<div class="wi"><span class="k">الـ k ('+esc(c.sym)+'·SOL)</span><span class="v">'+kTxt+'</span></div>'
-      + '<div class="wi"><span class="k">مؤثرين دخلوا · '+kolPeriod+'</span><span class="v">'+kolIn+'</span></div>'
-      + '<div class="wi"><span class="k">مؤثرين خرجوا · '+kolPeriod+'</span><span class="v">'+kolOut+'</span></div>'
+      + kolRows
       + '<div class="wi"><span class="k">ماركت كاب</span><span class="v">'+cash(d.mcap)+'</span></div>'
       + '<div class="wi"><span class="k">البول</span><span class="v">'+esc(c.dex)+'</span></div>';
     var spark = '';
@@ -1044,7 +1271,7 @@ var MAX_ROWS = 5;
                     ? ('مفيش صفقات في آخر '+frame.label+' — الشمعة دي لسه مفتوحة أو مفيش تداول')
                     : ('شموع '+frame.label+': لسه بيجيب من GeckoTerminal'))))+'</span></div>'
       + '<div class="wl"><span>k: '+kNote+'</span>'
-      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪'+(kolObj?(' · غطّى '+(kw&&kw.covered_minutes!=null?(ar(kw.covered_minutes)+' دقيقة من آخر ساعة'):'— (غير متاح من فيد OKX)')+(kw&&kw.truncated?' (مقطوع عند ١٠٠ صفقة)':'')+' · آخر نشاط '+(cairoTime(kolObj.last_at)||'— (غير متاح من فيد OKX)')):'')+'</span></div>'
+      +   '<span>KOL: فيد OKX عام — مش مضمون ١٠٠٪ · '+esc(kolStatusNote)+'</span></div>'
       + '<div class="wl"><span>مرجع ٢٤س (مش الفريم المختار): '+(chg.h24==null?na('DexScreener مارجعش تغيّر ٢٤س'):pct2(chg.h24))+'</span>'
       +   (frame.k==='15m'&&!meas?'<span>تغيّر السيولة والحاملين ١٥د محتاج ١٥ دقيقة من قراءاتنا — لسه مكملناهاش (القراءات محفوظة في المتصفح، الريفريش مش بيصفّرها)</span>':'')+'</div>'
       + '<div class="wl"><span>آخر قراءة '+(cairoTime(d.at)||'مفيش وقت مسجل')+(stale?' — مش محدّثة':'')+'</span>'
@@ -1168,7 +1395,7 @@ var MAX_ROWS = 5;
        var o = (x.aux && x.aux.kol && x.aux.kol.ok) ? x.aux.kol : null;
        if (!o || !o.buys) return null;
        var v = nz(o.buys.wallets);
-       return v == null ? null : {on: v >= 3, txt: arNum(v) + ' محفظة'};
+       return v == null ? null : {on: v >= 3, txt: (Number(v) === 0 ? kolEmptyText() : arNum(v) + ' محفظة')};
      }},
     {k:'buyers', short:'مشترين', label:'مشترين فريدين ٥د ≥ ٢٠',
      get:function(c,x){
@@ -1466,11 +1693,11 @@ var MAX_ROWS = 5;
          });
          if (re > 0) return {on:true, txt: arNum(re) + ' محفظة اشترت بعد خروجها'};
          var bw = (o.buys && o.buys.wallets) || 0;
-         return {on: bw >= 1, txt: arNum(bw) + ' محفظة اشترت (من غير خروج سابق)'};
+         return {on: bw >= 1, txt: (Number(bw) === 0 ? kolEmptyText() : arNum(bw) + ' محفظة اشترت (من غير خروج سابق)')};
        }
        if (!o.buys) return null;
        var v = nz(o.buys.wallets);
-       return v == null ? null : {on: v >= 1, txt: arNum(v) + ' محفظة'};
+       return v == null ? null : {on: v >= 1, txt: (Number(v) === 0 ? kolEmptyText() : arNum(v) + ' محفظة')};
      }},
     {k:'hold', short:'حاملين مش بينزلوا', label:'الحاملين لسه مش بينزلوا (٥د ≥ ٠٪)',
      get:function(c,x){
@@ -1573,6 +1800,21 @@ var MAX_ROWS = 5;
   function loadWatch(){
     var slot = document.getElementById('watchslot');
     if (!slot) return;
+    if (!WATCH_READY) {
+      if (!WATCH_KEY && !WATCH_BOOT && !WATCH_RECOVER) { slot.innerHTML = watchAccessMessage(null); return; }
+      slot.innerHTML = '<section><h2>المراقبة</h2><div class="na">بيحمّل قايمتك المحفوظة…</div></section>';
+      watchInit().then(function(){ loadWatch(); }).catch(function(err){
+        if (watchApiUnavailable(err)) {
+          WATCH_API_OFFLINE = true;
+          WATCH_READY = true;
+          slot.innerHTML = watchAccessMessage(err);
+          loadWatch();
+          return;
+        }
+        slot.innerHTML = watchAccessMessage(err);
+      });
+      return;
+    }
 
     // الترتيب بالدرجة: العملة اللي عدّت ٨ بتطلع أول القايمة والتابات
     function ordered(){
@@ -1811,6 +2053,8 @@ var MAX_ROWS = 5;
       paintData();
       renderAddCoin();
       renderAddForm();
+      if (WATCH_API_OFFLINE) watchSetSyncStatus('التاريخ والقائمة المحفوظة مش متاحين دلوقتي. هكمل أعرض البيانات الحية المتاحة، والقائمة ما اتمسحتش.', true);
+      else if (WATCH_LIST_WARNING) watchSetSyncStatus('تعذر تحميل بيانات بعض العملات المحفوظة. البيانات الحية متاحة للعملات اللي اتعرفت.', true);
     }
 
     // لو نداء اتعلّق (مفيش رد ولا خطأ) بنفكّه بعد ٢٠ ثانية بدل ما الكارت يقفل للأبد
