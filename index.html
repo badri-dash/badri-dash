@@ -321,8 +321,13 @@ var MAX_ROWS = 5;
   function daysBlock(d){
     var list = d.days7;
     if (!list || !list.length) return '<section><h2>آخر ٧ أيام</h2><div class="na">مش متاح</div></section>';
+    // الأحدث أولاً: العرض المطوي لازم يوري الأيام اللي بتفرق، مش أقدم خمسة
+    var newest = list.slice().sort(function(a,b){
+      var ka = String(pick(a,'day','date')||''), kb = String(pick(b,'day','date')||'');
+      return ka < kb ? 1 : (ka > kb ? -1 : 0);
+    });
     return '<section><h2>آخر ٧ أيام <span class="hint">صافي كل يوم · دولار</span></h2>'
-      + rows(list.slice(0,7), function(x){
+      + rows(newest.slice(0,7), function(x){
           var day = String(pick(x,'day','date')||'').slice(5);
           var n = pick(x,'closed','n');
           var usdVal = pick(x,'net_usd','real');
